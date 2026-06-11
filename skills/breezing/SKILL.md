@@ -1,11 +1,11 @@
 ---
 name: breezing
 description: "Team execution mode — backward-compatible alias for harness-work with team orchestration. Composer/composer 2.5 maps to the cursor backend."
-description-ja: "チーム実行モード — harness-work のチーム協調エイリアス。breezing, チーム実行, 全部やって, composer, コンポーザー, composer 2.5 でトリガー。"
+description-ja: "Team execution mode — a team-orchestration alias for harness-work. Triggered by breezing, team execution, do everything, composer, composer 2.5."
 description-en: "Team execution mode — backward-compatible alias for harness-work with team orchestration. Composer/composer 2.5 maps to the cursor backend."
 kind: workflow
 purpose: "Wrap harness-work with team execution orchestration"
-trigger: "breezing, team execution, do everything, composer, composer 2.5, composer mode, コンポーザー"
+trigger: "breezing, team execution, do everything, composer, composer 2.5, composer mode"
 shape: wrap
 role: orchestrator
 base: harness-work
@@ -19,215 +19,215 @@ user-invocable: true
 
 # Breezing — Team Execution Mode
 
-> **後方互換エイリアス**: `harness-work` をチーム実行モードで動かします。
+> **Backward-compatible alias**: runs `harness-work` in team execution mode.
 
 ## Narration Rules (UX Contract)
 
-敵は **冗長さ** であって進捗報告ではない。**起動時に実行計画を簡潔に明示してから実行を開始する**。見やすい進捗報告は歓迎する。冗長な繰り返し・中身のない前置きだけを禁ずる。
+The enemy is **verbosity**, not progress reporting. **At startup, state the execution plan concisely, then begin execution.** Readable progress reports are welcome. Only verbose repetition and empty preambles are prohibited.
 
-### 起動時に必ず出すもの (banner + plan、合計 5 行以内)
+### Always emit at startup (banner + plan, 5 lines total max)
 
-最初の応答で、何を・どの順で進めるかを示してから tool 実行に入る:
+In the first response, show what and in what order before entering tool execution:
 
 ```
 🚀 cursor / composer-2.5-fast / feat/hah-11-golden-rule-lint / Reviewer
-これから:
-1. backend/model を resolve
-2. composer に diff レビューを委譲 (read-only)
-3. verdict を 3-5 行で要約 → Plans.md 更新
+Next:
+1. resolve backend/model
+2. delegate diff review to composer (read-only)
+3. summarize the verdict in 3-5 lines → update Plans.md
 ```
 
-banner 1 行 (`🚀 <backend> / <model> / <branch> / <task>`) + 計画 2-4 行。1 秒以内に出し、即 Step 1 へ。
+1 banner line (`🚀 <backend> / <model> / <branch> / <task>`) + 2-4 plan lines. Emit within 1 second, then go straight to Step 1.
 
-### 進捗報告は出してよい (見やすい範囲で)
+### Progress reports are allowed (within a readable range)
 
-- 各ステップの開始・完了を 1 行ステータスで (`✓ backend=cursor / model=composer-2.5-fast`)
-- 判断に必要な中間結果 (pre-check の要点、resolved model、検出した branch 等)
-- なぜこの分岐を取るかの理由を 1 行で (例: 「Reviewer のみ委譲: Worker は別系統で完了済み」)
+- A one-line status for the start/finish of each step (`✓ backend=cursor / model=composer-2.5-fast`)
+- Intermediate results needed for a decision (pre-check highlights, resolved model, detected branch, etc.)
+- A one-line reason for why a branch is taken (e.g. "Reviewer-only delegation: Worker already done via another path")
 
-### 禁止 (= 冗長さ)
+### Prohibited (= verbosity)
 
-- **同じ事実の 2 回言い換え**: 一度言ったことを後段で再説明しない
-- **中身のない前置き**: 「使い方を確認します」だけの行など、tool call で自明な宣言
-- **3 行以上の経緯振り返り**: 結論を引き伸ばす長い前置き。経緯が必要なら 1 行に圧縮
-- **起動シーケンス中の ★ Insight ブロック**: Insight は最終 report で 1 回のみ
+- **Rephrasing the same fact twice**: do not re-explain later what you already said
+- **Empty preamble**: lines like "let me check the usage" only — a declaration that is obvious from the tool call
+- **3+ lines of recap**: a long preamble that stretches out the conclusion. If context is needed, compress it to 1 line
+- **★ Insight block during the startup sequence**: Insight appears once only, in the final report
 
-違反例 (冗長):
+Violation example (verbose):
 ```
-× 「composer 2.5 使うモード」= cursor backend で Composer に委託、ですね（と解釈の言い換え）
-× 「前回 Reviewer が止まったので別系統に逃がすのは理にかなっています」（3 行以上の振り返り）
-× 「使い方を確認します」 → bash → 「呼べます」（中身のない前置き + 同じ事実の 2 回言い換え）
+× "composer 2.5 mode" = delegate to Composer on the cursor backend, right? (rephrasing the interpretation)
+× "Since the Reviewer stalled last time, escaping to another path makes sense" (3+ lines of recap)
+× "Let me check the usage" → bash → "we can call it" (empty preamble + rephrasing the same fact twice)
 ```
 
-正常例 (簡潔 + 計画明示):
+Good example (concise + explicit plan):
 ```
 🚀 cursor / composer-2.5-fast / feat/hah-11-golden-rule-lint / Reviewer
-これから: backend resolve → composer に diff レビュー委譲 (read-only) → verdict 要約
+Next: resolve backend → delegate diff review to composer (read-only) → summarize verdict
 ```
 
 ## Quick Reference
 
 ```bash
-/breezing                       # スコープを聞く（claude backend）
-/breezing all                   # 全タスク完走（claude backend）
-/breezing 3-6                   # タスク3〜6を完走
-/breezing --codex all           # Codex CLI で全タスク委託
-/breezing --cursor              # cursor backend lean path (--no-discuss all 既定)
-/breezing --cursor --reviewer-only  # Reviewer のみ cursor に委譲（Worker は別系統で既完了）
-/breezing composer 2.5 all      # 自然言語 trigger: cursor backend として扱う
-/breezing --parallel 2 all      # 2並列で全タスク完走
-/breezing --no-discuss all      # 計画議論スキップで全タスク完走
-/breezing --auto-mode all       # 互換な親セッションで Auto Mode rollout を試す
+/breezing                       # ask for the scope (claude backend)
+/breezing all                   # run all tasks to completion (claude backend)
+/breezing 3-6                   # run tasks 3-6 to completion
+/breezing --codex all           # delegate all tasks to the Codex CLI
+/breezing --cursor              # cursor backend lean path (--no-discuss all by default)
+/breezing --cursor --reviewer-only  # delegate only the Reviewer to cursor (Worker already done via another path)
+/breezing composer 2.5 all      # natural-language trigger: treated as cursor backend
+/breezing --parallel 2 all      # run all tasks to completion with 2-way parallelism
+/breezing --no-discuss all      # run all tasks to completion, skipping plan discussion
+/breezing --auto-mode all       # try the Auto Mode rollout in a compatible parent session
 ```
 
 ## Options
 
 | Option | Description | Default |
 |--------|-------------|---------|
-| `all` | 全未完了タスクを対象 | - |
-| `N` or `N-M` | タスク番号/範囲指定 | - |
-| `--codex` | Codex CLI で実装委託 | false |
-| `--cursor` | cursor backend lean path (`HARNESS_IMPL_BACKEND=cursor` 相当)。Worker 介在 / self_review / sprint-contract 3 段チェーン / Phase 0 を skip し、起動 → 委譲を 3 秒以内に開始する | false |
-| `--reviewer-only` | Reviewer のみ独立系統に委譲（Worker 実装は既完了前提）。`--cursor` と併用で Composer に逃がす | false |
-| `--parallel N` | Implementer 並列数 | auto |
-| `--no-commit` | 自動コミット抑制 | false |
-| `--no-discuss` | 計画議論スキップ | `--cursor` で true 既定 |
-| `--auto-mode` | Harness 側の Auto Mode rollout を明示。CC 2.1.111 で不要になった `--enable-auto-mode` とは別物 | false |
+| `all` | target all incomplete tasks | - |
+| `N` or `N-M` | task number/range | - |
+| `--codex` | delegate implementation to the Codex CLI | false |
+| `--cursor` | cursor backend lean path (equivalent to `HARNESS_IMPL_BACKEND=cursor`). Skips Worker intervention / self_review / the sprint-contract 3-stage chain / Phase 0, and starts startup → delegation within 3 seconds | false |
+| `--reviewer-only` | delegate only the Reviewer to an independent path (assumes Worker implementation is already done). Combine with `--cursor` to escape to Composer | false |
+| `--parallel N` | number of parallel Implementers | auto |
+| `--no-commit` | suppress auto-commit | false |
+| `--no-discuss` | skip plan discussion | true by default with `--cursor` |
+| `--auto-mode` | explicitly enable the Harness-side Auto Mode rollout. Different from `--enable-auto-mode`, which became unnecessary in CC 2.1.111 | false |
 
 ## Natural Language Backend Triggers
 
-`composer` / `コンポーザー` / `Composer で` / `composer 2.5` / `composer モード` は、正式に `cursor backend` の trigger として扱う。
-これは `--cursor` 相当の intent であり、Lead は `resolve-impl-backend.sh` を経由して backend を確定する。
-解決時は明示 override として `--backend cursor` を渡し、env / project / user file / default より優先させる。
+`composer` / `Composer with` / `composer 2.5` / `composer mode` are formally treated as triggers for the `cursor backend`.
+This is intent equivalent to `--cursor`; the Lead resolves the backend via `resolve-impl-backend.sh`.
+When resolving, pass `--backend cursor` as an explicit override so it takes priority over env / project / user file / default.
 
-| 入力例 | 解釈 | 実行経路 |
+| Example input | Interpretation | Execution path |
 |---|---|---|
-| `composer 2.5 で` | `cursor backend` | Lead → `cursor-companion.sh task --write --workspace <wt>` |
-| `コンポーザーで全部` | `cursor backend` | Lead → `cursor-companion.sh task --write --workspace <wt>` |
-| `composer モード` | `cursor backend` | Lead → `cursor-companion.sh task --write --workspace <wt>` |
+| `with composer 2.5` | `cursor backend` | Lead → `cursor-companion.sh task --write --workspace <wt>` |
+| `everything with composer` | `cursor backend` | Lead → `cursor-companion.sh task --write --workspace <wt>` |
+| `composer mode` | `cursor backend` | Lead → `cursor-companion.sh task --write --workspace <wt>` |
 
-`composer` は Claude Worker の内側に spawn する追加 agent ではない。
-非 `claude` backend のトポロジーに従い、Lead が Worker agent を挟まずに `cursor-companion.sh` を直接呼ぶ。
+`composer` is not an additional agent spawned inside the Claude Worker.
+Following the non-`claude` backend topology, the Lead calls `cursor-companion.sh` directly without inserting a Worker agent.
 
 > **CC 2.1.111 note**:
-> Opus 4.7 では literal に `/effort xhigh` が使える。
-> built-in `/ultrareview` は明示要求時だけ追加で使い、既定レビューは置き換えない。
+> On Opus 4.7, you can literally use `/effort xhigh`.
+> Use the built-in `/ultrareview` additionally only on explicit request; it does not replace the default review.
 
-> **長時間セッション推奨 (CC 2.1.108+)**:
-> セッション長が 30 分を超える見込みの場合、plugin bundle root 解決後に
-> `bash "${HARNESS_PLUGIN_ROOT}/scripts/enable-1h-cache.sh"` を実行して 1 時間 prompt cache を opt-in すること。
-> このスクリプトは `env.local` に `export ENABLE_PROMPT_CACHING_1H=1` を追記する (冪等)。
-> 5 分 TTL の既定キャッシュでは breezing の 1 時間超セッションで cache miss が累積し
-> input token コストが最大 12 倍になりうるため、長時間 team 実行では明示的に opt-in する。
-> Codex CLI 子プロセス (`scripts/codex-companion.sh task --write` 等) は通常 env 継承で
-> `ENABLE_PROMPT_CACHING_1H` を読むが、`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` が有効な場合は
-> 明示的に export を維持する shell wrapper が必要。詳細は
-> [`docs/long-running-harness.md`](../../docs/long-running-harness.md) を参照。
+> **Long-session recommendation (CC 2.1.108+)**:
+> When a session is expected to exceed 30 minutes, after resolving the plugin bundle root, run
+> `bash "${HARNESS_PLUGIN_ROOT}/scripts/enable-1h-cache.sh"` to opt into the 1-hour prompt cache.
+> This script appends `export ENABLE_PROMPT_CACHING_1H=1` to `env.local` (idempotent).
+> With the default 5-minute TTL cache, cache misses accumulate over a breezing session exceeding 1 hour and
+> input token cost can be up to 12x, so explicitly opt in for long-running team execution.
+> Codex CLI child processes (`scripts/codex-companion.sh task --write`, etc.) usually read
+> `ENABLE_PROMPT_CACHING_1H` via env inheritance, but when `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` is enabled,
+> a shell wrapper that explicitly keeps the export is needed. For details see
+> [`docs/long-running-harness.md`](../../docs/long-running-harness.md).
 
 ## Execution
 
-**このスキルは `harness-work` に委譲します。** 以下の設定で `harness-work` を実行してください:
+**This skill delegates to `harness-work`.** Run `harness-work` with the following settings:
 
-1. **引数をそのまま `harness-work` に渡す**
-2. **チーム実行モードを強制** — Lead → Worker spawn → Reviewer spawn の三者分離
-3. **Lead は delegate 専念** — コードを直接書かない
-4. **Auto Mode は opt-in 扱い** — `--auto-mode` は互換な親セッションでの rollout 用フラグとして受け付ける
-5. **Advisor は必要時のみ** — Worker が `advisor-request.v1` を返した時だけ Lead が advisor を呼ぶ
+1. **Pass the arguments to `harness-work` as-is**
+2. **Force team execution mode** — the three-way separation of Lead → Worker spawn → Reviewer spawn
+3. **The Lead focuses on delegation** — it does not write code directly
+4. **Auto Mode is opt-in** — `--auto-mode` is accepted as a rollout flag for a compatible parent session
+5. **Advisor only when needed** — the Lead calls the advisor only when a Worker returns `advisor-request.v1`
 
-### `harness-work` との違い
+### Difference from `harness-work`
 
-| 特徴 | `harness-work` | `breezing` (このスキル) |
+| Feature | `harness-work` | `breezing` (this skill) |
 |------|-----------------|------------------------|
-| 並列手段 | 必要数に応じた自動分割 | **Lead/Worker/Reviewer の役割分離** |
-| Lead の役割 | 調整+実装 | **delegate (調整専念)** |
-| レビュー | Lead 自己レビュー | **独立 Reviewer** |
-| デフォルトスコープ | 次のタスク | **全部** |
+| Parallel means | auto-split per needed count | **role separation of Lead/Worker/Reviewer** |
+| Lead's role | coordinate + implement | **delegate (coordination only)** |
+| Review | Lead self-review | **independent Reviewer** |
+| Default scope | the next task | **everything** |
 
 ### Team Composition
 
-| Role | Agent Type | Mode | 責務 |
+| Role | Agent Type | Mode | Responsibility |
 |------|-----------|------|------|
-| Lead | (self) | - | 調整・指揮・タスク分配 |
-| Worker ×N | `claude-code-harness:worker` | `bypassPermissions`（現行） / Auto Mode（follow-up）* | 実装 |
-| Advisor | `claude-code-harness:advisor` | 読み取り専用 | 方針助言 (`PLAN` / `CORRECTION` / `STOP`) |
-| Reviewer | `claude-code-harness:reviewer` | `bypassPermissions`（現行） / Auto Mode（follow-up）* | 独立レビュー |
+| Lead | (self) | - | coordinate, direct, distribute tasks |
+| Worker ×N | `claude-code-harness:worker` | `bypassPermissions` (current) / Auto Mode (follow-up)* | implement |
+| Advisor | `claude-code-harness:advisor` | read-only | direction advice (`PLAN` / `CORRECTION` / `STOP`) |
+| Reviewer | `claude-code-harness:reviewer` | `bypassPermissions` (current) / Auto Mode (follow-up)* | independent review |
 
-> *親セッションまたは frontmatter が `bypassPermissions` の場合はそちらが優先される。配布テンプレートは現在も `bypassPermissions` を使うため、Auto Mode は follow-up の rollout 対象であり、既定挙動ではない。
+> *When the parent session or frontmatter is `bypassPermissions`, that takes priority. Since the distribution template still uses `bypassPermissions`, Auto Mode is a follow-up rollout target, not the default behavior.
 
 ### Codex Mode (`--codex`)
 
-公式プラグイン `codex-plugin-cc` 経由で Codex CLI にすべての実装を委託するモード:
+A mode that delegates all implementation to the Codex CLI via the official plugin `codex-plugin-cc`:
 
 ```bash
-# タスク委託（書き込み可能）
-bash "${HARNESS_PLUGIN_ROOT}/scripts/codex-companion.sh" task --write "タスク内容"
+# Task delegation (writable)
+bash "${HARNESS_PLUGIN_ROOT}/scripts/codex-companion.sh" task --write "task content"
 
-# stdin 経由（大きなプロンプト向け）
+# Via stdin (for large prompts)
 CODEX_PROMPT=$(mktemp /tmp/codex-prompt-XXXXXX.md)
-# タスク内容を書き出し
+# write out the task content
 cat "$CODEX_PROMPT" | bash "${HARNESS_PLUGIN_ROOT}/scripts/codex-companion.sh" task --write
 rm -f "$CODEX_PROMPT"
 ```
 
 ### Execution Backend (persistent)
 
-`HARNESS_IMPL_BACKEND=cursor`（`bash "${HARNESS_PLUGIN_ROOT}/scripts/set-impl-backend.sh" cursor` で設定）にすると、
-per-run フラグなしで cursor が既定の worker バックエンドになる。review / advisor ロールは Opus に固定したまま。
-バックエンド選択の正本（precedence、role-scope、self_review スキップ、cursor banner）は
-`harness-work` の「Execution Backend Selection（実装バックエンド選択）」を参照する。
+When `HARNESS_IMPL_BACKEND=cursor` (set with `bash "${HARNESS_PLUGIN_ROOT}/scripts/set-impl-backend.sh" cursor`),
+cursor becomes the default worker backend without a per-run flag. The review / advisor roles stay fixed to Opus.
+For the authoritative source of backend selection (precedence, role-scope, self_review skip, cursor banner),
+see "Execution Backend Selection" in `harness-work`.
 
-下の Cursor Backend Fast Path は per-run フラグ (`--cursor`) で同等の lean path を有効化する別軸であり、本節と併読する。
+The Cursor Backend Fast Path below is a separate axis that enables an equivalent lean path via a per-run flag (`--cursor`); read it together with this section.
 
 ### Cursor Backend Fast Path (`--cursor` / lean mode)
 
-`--cursor` 指定時、または env `HARNESS_IMPL_BACKEND=cursor` の時に有効。Worker 層を介在させず Lead が直接 `cursor-companion.sh` を呼ぶ（Phase 85 SSOT、`.claude/rules/cursor-cli-only.md` Topology 節）。
+Enabled when `--cursor` is specified, or when env `HARNESS_IMPL_BACKEND=cursor`. The Lead calls `cursor-companion.sh` directly without inserting the Worker layer (Phase 85 SSOT, the Topology section of `.claude/rules/cursor-cli-only.md`).
 
-#### 削除される step（claude backend と比べて節約）
+#### Removed steps (savings compared with the claude backend)
 
-| Step | 削除理由 | 節約秒数 |
+| Step | Reason for removal | Seconds saved |
 |---|---|---|
-| `claude-code-harness:worker` agent spawn | cursor backend は Worker 介在なし | 5-30s |
-| self_review 5 件ゲート | `worker-report.v1` が cursor では生成されないため不要 | 10-60s × retry |
-| sprint-contract 3 段チェーン (generate→enrich→ensure) | Worker 契約不要なら contract 不要 | 2-5s × N |
-| Phase 0 Q1-Q3 interactive | `--no-discuss all` 既定 (Plans/Depends は Lead が直読み) | 15-30s |
-| Effort スコアリング | cursor backend では ultrathink 注入不要 | 0.5-1s × N |
-| Plans.md re-parse (per task) | session 内 cache (mtime+hash で短絡) | 3-8s |
+| `claude-code-harness:worker` agent spawn | the cursor backend has no Worker intervention | 5-30s |
+| self_review 5-item gate | `worker-report.v1` is not generated on cursor, so it is unnecessary | 10-60s × retry |
+| sprint-contract 3-stage chain (generate→enrich→ensure) | no contract needed if no Worker contract is needed | 2-5s × N |
+| Phase 0 Q1-Q3 interactive | `--no-discuss all` by default (the Lead reads Plans/Depends directly) | 15-30s |
+| Effort scoring | no ultrathink injection needed on the cursor backend | 0.5-1s × N |
+| Plans.md re-parse (per task) | in-session cache (short-circuited by mtime+hash) | 3-8s |
 
-合計 baseline `15-35s` → target `3-7s` で 1 タスク目の cursor 委譲開始までを短縮。
+In total, shortens the time to start the first task's cursor delegation from a baseline of `15-35s` to a target of `3-7s`.
 
-#### 既定 flow（cursor backend）
+#### Default flow (cursor backend)
 
-1. **banner + 実行計画** (`🚀 cursor / <model> / <branch> / <task>` + これから進める 2-4 step、合計 5 行以内、1 秒以内)
-2. **1 bash で並列 pre-check**: `git branch --show-current` + `cat VERSION` + `Plans.md tail` + `cursor-agent --version`
-3. **1 bash で resolve**: `bash "${HARNESS_PLUGIN_ROOT}/scripts/resolve-impl-backend.sh"` + `bash "${HARNESS_PLUGIN_ROOT}/scripts/model-routing.sh" --host cursor --role worker --field model`
-4. **即 委譲**: `bash "${HARNESS_PLUGIN_ROOT}/scripts/cursor-companion.sh" task --write --workspace <wt> "<task>"`
-5. cursor 出力を Lead が diff レビュー → cherry-pick → Plans.md `cc:done [hash]` 更新
+1. **banner + execution plan** (`🚀 cursor / <model> / <branch> / <task>` + 2-4 steps coming up, 5 lines total max, within 1 second)
+2. **parallel pre-check in 1 bash**: `git branch --show-current` + `cat VERSION` + `Plans.md tail` + `cursor-agent --version`
+3. **resolve in 1 bash**: `bash "${HARNESS_PLUGIN_ROOT}/scripts/resolve-impl-backend.sh"` + `bash "${HARNESS_PLUGIN_ROOT}/scripts/model-routing.sh" --host cursor --role worker --field model`
+4. **delegate immediately**: `bash "${HARNESS_PLUGIN_ROOT}/scripts/cursor-companion.sh" task --write --workspace <wt> "<task>"`
+5. the Lead diff-reviews the cursor output → cherry-pick → update Plans.md `cc:done [hash]`
 
 #### Reviewer-only mode (`--cursor --reviewer-only`) — read = lean
 
-Worker 実装は既完了（別系統 = claude / Codex で済んだ）、Reviewer のみ独立系統 (Composer) で回したい時の lean path。read-only 委譲なので **worktree 不要・cherry-pick 不要・Lead diff review 不要**:
+A lean path for when the Worker implementation is already done (finished via another path = claude / Codex) and you want only the Reviewer run on an independent path (Composer). Since it is a read-only delegation, **no worktree, no cherry-pick, no Lead diff review**:
 
-1. banner + 計画: `🚀 cursor / composer-2.5-fast / review` + 「これから: diff レビューを composer に委譲 → verdict 要約」
-2. `bash "${HARNESS_PLUGIN_ROOT}/scripts/cursor-companion.sh" task "diff レビュー: <base_ref>..HEAD"` — **`--write` も `--workspace` も付けない**
-   - companion は `--write` 未指定で default `--mode ask` (hard read-only stop) になる (cursor-companion.sh の workspace guard は `--write` 時のみ発火)
-   - cursor 側はファイル書込・コマンド実行が disabled、worktree 隔離不要
-3. cursor 出力 (REQUEST_CHANGES / APPROVE 相当) を Lead が解釈し、`dual_review.cursor_verdict` に advisory として格納
-4. **primary verdict は Opus reviewer から取る**。cursor 単独では APPROVE を確定しない (harness-work/SKILL.md「実装したバックエンドが自分の出力をレビューしてはならない」不変ルールと整合)
-5. APPROVE なら Plans.md `cc:done [hash]` を Lead が更新
+1. banner + plan: `🚀 cursor / composer-2.5-fast / review` + "Next: delegate diff review to composer → summarize verdict"
+2. `bash "${HARNESS_PLUGIN_ROOT}/scripts/cursor-companion.sh" task "diff review: <base_ref>..HEAD"` — **add neither `--write` nor `--workspace`**
+   - the companion defaults to `--mode ask` (hard read-only stop) when `--write` is unspecified (the workspace guard of cursor-companion.sh fires only with `--write`)
+   - on the cursor side, file writes and command execution are disabled; no worktree isolation needed
+3. the Lead interprets the cursor output (equivalent to REQUEST_CHANGES / APPROVE) and stores it as advisory in `dual_review.cursor_verdict`
+4. **take the primary verdict from the Opus reviewer**. cursor alone does not finalize APPROVE (consistent with the invariant rule in harness-work/SKILL.md "the backend that implemented must not review its own output")
+5. if APPROVE, the Lead updates Plans.md `cc:done [hash]`
 
-read mode で省略できるもの: 専用 `.git` worktree / Lead diff review / cherry-pick / `worker-report.v1` / self_review 5 件。
-read mode でも保持必要: `.cursorignore` / egress allowlist (`*.cursor.sh`) / permissions.json (best-effort)。詳細は `.claude/rules/cursor-cli-only.md` 「Read mode delegation (lean path)」節を参照。
+Removable in read mode: dedicated `.git` worktree / Lead diff review / cherry-pick / `worker-report.v1` / self_review 5 items.
+Must keep even in read mode: `.cursorignore` / egress allowlist (`*.cursor.sh`) / permissions.json (best-effort). For details see the "Read mode delegation (lean path)" section of `.claude/rules/cursor-cli-only.md`.
 
-**用途**:
-- Anthropic 側 server rate limit で Reviewer が止まった時の逃げ道
-- Worker 完了済みで Reviewer だけ別系統に分散
-- Codex review が auth 失敗した時の manual fallback
+**Uses**:
+- An escape hatch when the Reviewer stalls due to an Anthropic-side server rate limit
+- When the Worker is done and only the Reviewer is offloaded to another path
+- A manual fallback when a Codex review fails auth
 
 #### Cursor adapter support claim
 
-Cursor は依然 `internal-compatible` tier（Phase 87 / PR #174 で promotion）。`supported` public claim は CI-gated workflow smoke 充足まで継続 gate。`--cursor` lean path は support tier を昇格させない。
+Cursor is still `internal-compatible` tier (promoted in Phase 87 / PR #174). The `supported` public claim remains gated until the CI-gated workflow smoke is satisfied. The `--cursor` lean path does not promote the support tier.
 
-Bootstrap route: `.cursor/AGENTS.md` + `.cursor-plugin/plugin.json`。
+Bootstrap route: `.cursor/AGENTS.md` + `.cursor-plugin/plugin.json`.
 
 Verification:
 
@@ -243,203 +243,203 @@ breezing [scope] [--codex] [--parallel N] [--no-discuss] [--auto-mode]
     │
     ↓ Load harness-work with team mode
     │
-Phase 0: Planning Discussion (--no-discuss でスキップ)
-Phase A: Pre-delegate（チーム初期化）
-Phase B: Delegate（Worker 実装 + 必要時 Advisor + Reviewer レビュー）
-Phase C: Post-delegate（統合検証 + Plans.md 更新 + commit）
+Phase 0: Planning Discussion (skipped with --no-discuss)
+Phase A: Pre-delegate (team initialization)
+Phase B: Delegate (Worker implements + Advisor when needed + Reviewer reviews)
+Phase C: Post-delegate (integration verification + Plans.md update + commit)
 ```
 
 ## Advisor Protocol
 
-Worker は generic な subagent を増やさない。
-迷った時は構造化 JSON で相談要求だけ返し、Lead が advisor を呼ぶ。
+The Worker does not add generic subagents.
+When in doubt, it returns only a structured-JSON consultation request, and the Lead calls the advisor.
 
 1. Worker → `advisor-request.v1`
 2. Lead → Advisor
 3. Advisor → `advisor-response.v1`
-4. Lead → 同じ Worker に advice を返して続行
-5. Reviewer は最後の成果物だけを見る
+4. Lead → returns the advice to the same Worker and continues
+5. The Reviewer looks only at the final deliverable
 
-相談条件は loop / solo とそろえる。
+Consultation conditions align with loop / solo.
 
-- 高リスク task（`needs-spike` / `security-sensitive` / `state-migration`）の初回実行前
-- 同じ原因の失敗が 2 回続いた後
-- plateau により `PIVOT_REQUIRED` を返す直前
-- 同じ `trigger_hash` は 1 回だけ。task ごとの相談回数は最大 3 回
+- Before the first run of a high-risk task (`needs-spike` / `security-sensitive` / `state-migration`)
+- After the same cause of failure happened twice
+- Just before returning `PIVOT_REQUIRED` due to a plateau
+- The same `trigger_hash` only once. The max consultations per task is 3
 
-### Progress Feed（Phase B 中の進捗通知）
+### Progress Feed (progress notifications during Phase B)
 
-Lead は Worker のタスク完了ごとに、以下のフォーマットで進捗を出力する:
+The Lead outputs progress in the following format each time a Worker completes a task:
 
 ```
-📊 Progress: Task {completed}/{total} 完了 — "{task_subject}"
+📊 Progress: Task {completed}/{total} done — "{task_subject}"
 ```
 
-**出力例**:
+**Output example**:
 ```
-📊 Progress: Task 1/5 完了 — "harness-work に失敗再チケット化を追加"
-📊 Progress: Task 2/5 完了 — "harness-sync に --snapshot を追加"
-📊 Progress: Task 3/5 完了 — "breezing にプログレスフィードを追加"
+📊 Progress: Task 1/5 done — "add failure re-ticketing to harness-work"
+📊 Progress: Task 2/5 done — "add --snapshot to harness-sync"
+📊 Progress: Task 3/5 done — "add a progress feed to breezing"
 ```
 
-> **設計意図**: breezing は長時間実行になることが多い。
-> ユーザーがターミナルをチラ見した時に「今どこまで進んでいるか」が一目で分かるようにする。
-> task-completed.sh フックが systemMessage で同等の情報を出力するため、Lead の出力と補完し合う。
+> **Design intent**: breezing often runs for a long time.
+> Make it possible to tell at a glance "how far it has progressed" when the user glances at the terminal.
+> The task-completed.sh hook outputs equivalent info via systemMessage, complementing the Lead's output.
 
-### Silence Policy（長時間実行の通知整理）
+### Silence Policy (organizing notifications for long runs)
 
-Codex `0.123.0` の realtime handoff では、background agent が transcript delta を受け取り、必要ない時は明示的に沈黙できる。
-Breezing の progress feed はこの前提に合わせ、通知を「作業の節目」に絞る。
+In Codex `0.123.0`'s realtime handoff, a background agent receives transcript deltas and can explicitly stay silent when unnecessary.
+Breezing's progress feed aligns with this premise, narrowing notifications to "work milestones."
 
-報告するもの:
+What to report:
 
-- task 完了、blocked、validation failure、review `REQUEST_CHANGES`
-- Advisor の `PLAN` / `CORRECTION` / `STOP`
-- Reviewer の `APPROVE` / `REQUEST_CHANGES`
-- advisor / reviewer drift、plateau、contract readiness failure
-- user が明示的に status を求めた時の要約
+- task completion, blocked, validation failure, review `REQUEST_CHANGES`
+- the Advisor's `PLAN` / `CORRECTION` / `STOP`
+- the Reviewer's `APPROVE` / `REQUEST_CHANGES`
+- advisor / reviewer drift, plateau, contract readiness failure
+- a summary when the user explicitly asks for status
 
-沈黙してよいもの:
+What may stay silent:
 
-- transcript delta を受け取っただけで、判定や status が変わっていない時
-- tool stdout の細かな増分で、log に残っていれば十分な時
-- 並列 Worker の待機中 heartbeat
+- when it merely received a transcript delta and no verdict or status changed
+- minor increments of tool stdout, where the log is sufficient
+- heartbeats while parallel Workers are waiting
 
-頻度は「task 完了ごとに 1 回」を基本にする。
-heartbeat を増やして安心感を作るのではなく、status / log / drift 検知に責務を分ける。
-ただし Advisor request 未応答、Reviewer result 未到着、plateau 直前の警告は silence 対象にしない。
+Keep the frequency to "once per task completion" as the baseline.
+Rather than adding heartbeats for reassurance, split the responsibility into status / log / drift detection.
+However, do not make the following silence targets: an unanswered Advisor request, an undelivered Reviewer result, or a warning just before a plateau.
 
-### Monitor ツール活用ガイド (CC 2.1.98+)
+### Monitor Tool Usage Guide (CC 2.1.98+)
 
-長時間実行コマンドを監視する時は、ポーリング (Read で定期的にファイル末尾を読む) ではなく **Monitor ツール** を使用する。Monitor はバックグラウンドプロセスの stdout 各行を逐次通知として Lead に届けるため、polling より低レイテンシかつ低トークン消費で状況を把握できる。
+When monitoring a long-running command, use the **Monitor tool** rather than polling (periodically reading the tail of a file with Read). Monitor delivers each stdout line of a background process to the Lead as an incremental notification, so you can grasp the situation with lower latency and lower token consumption than polling.
 
-**適用例**:
-- `go test ./... -v` の実行中進捗監視
-- `gh run watch` による GitHub Actions 進捗追跡
-- `npm run build --watch` / `vite build --watch` のビルドエラー即時検知
-- `codex-companion.sh status <job-id>` での Codex job 完了検知
-- `docker-compose logs -f` / `kubectl logs -f` のデプロイログ追跡
+**Application examples**:
+- Monitoring progress during `go test ./... -v`
+- Tracking GitHub Actions progress via `gh run watch`
+- Immediate build-error detection for `npm run build --watch` / `vite build --watch`
+- Detecting Codex job completion with `codex-companion.sh status <job-id>`
+- Tracking deploy logs with `docker-compose logs -f` / `kubectl logs -f`
 
-**使い分けの判断基準**:
+**Criteria for choosing**:
 
-| 対象 | Monitor 使う? | 理由 |
+| Target | Use Monitor? | Reason |
 |---|---|---|
-| Agent (Worker / Reviewer) の完了監視 | 不要 | Agent 層が自前で完了通知する |
-| `run_in_background: true` で投げた shell process | 推奨 | stdout 各行を逐次通知で拾える |
-| 短時間の一発コマンド (`go test` 1 回実行) | 不要 | 通常の Bash tool 実行で十分 |
-| 長時間 tail / watch / stream 系コマンド | 推奨 | polling より効率的 |
+| Completion monitoring of an Agent (Worker / Reviewer) | No | the Agent layer notifies completion itself |
+| A shell process thrown with `run_in_background: true` | Recommended | each stdout line can be picked up via incremental notification |
+| A short one-shot command (running `go test` once) | No | a normal Bash tool execution is enough |
+| Long-running tail / watch / stream commands | Recommended | more efficient than polling |
 
-**Breezing Lead での典型パターン**:
+**Typical pattern in the Breezing Lead**:
 
 ```
 Lead:
-  Task(Worker1, ...)           ← Agent 完了待ち (Monitor 不要)
-  Task(Worker2, ...)           ← 同上
+  Task(Worker1, ...)           ← waiting for Agent completion (Monitor not needed)
+  Task(Worker2, ...)           ← same
   Bash(run_in_background, "gh run watch --exit-status")
-  Monitor(tailCommand="...")   ← CI 失敗を即時検知 → Worker に修正指示
+  Monitor(tailCommand="...")   ← detect CI failure immediately → instruct the Worker to fix
 ```
 
-これにより Lead が「Worker 完了 → CI 失敗検知 → 修正指示」の反応速度を上げられる。
+This lets the Lead speed up its "Worker done → detect CI failure → instruct fix" reaction.
 
-### Review Policy（全モード統一）
+### Review Policy (unified across all modes)
 
-Breezing モードでもレビューは **Codex exec 優先 → 内部 Reviewer フォールバック** の統一ポリシーに従う。
-詳細は `harness-work` の「レビューループ」セクションを参照。
+Even in Breezing mode, review follows the unified policy of **Codex exec first → internal Reviewer fallback**.
+For details see the "Review Loop" section of `harness-work`.
 
-- Worker が worktree 内で実装・commit → `worker-report.v1` (self_review 5 件) を Lead に返却
-- **self_review ゲート (Reviewer spawn 前)**: Lead が `self_review[].verified` と `evidence` を機械検証。1 件でも `verified:false` or `evidence:""` なら Reviewer を spawn せず Worker に自動差し戻し（同一セッション内 最大 2 回、3 回目で escalate）
-- Lead が Codex exec でレビュー（120s タイムアウト、フォールバック: Reviewer agent）
-- REQUEST_CHANGES → Lead が SendMessage で Worker に修正指示、Worker が amend（最大 `MAX_REVIEWS` 回。`MAX_REVIEWS = read_contract(contract_path, ".review.max_iterations") or 3`）
-- APPROVE → **Lead** が main に cherry-pick → Plans.md を `cc:完了 [{hash}]` に更新
+- The Worker implements and commits inside a worktree → returns `worker-report.v1` (self_review 5 items) to the Lead
+- **self_review gate (before Reviewer spawn)**: the Lead mechanically verifies `self_review[].verified` and `evidence`. If even one is `verified:false` or `evidence:""`, it does not spawn the Reviewer and auto-sends back to the Worker (up to 2 times within the same session, escalate on the 3rd)
+- The Lead reviews via Codex exec (120s timeout, fallback: Reviewer agent)
+- REQUEST_CHANGES → the Lead instructs the Worker to fix via SendMessage, and the Worker amends (up to `MAX_REVIEWS` times. `MAX_REVIEWS = read_contract(contract_path, ".review.max_iterations") or 3`)
+- APPROVE → the **Lead** cherry-picks to main → updates Plans.md to `cc:完了 [{hash}]`
 
-### 完了報告（Phase C — Lead が生成）
+### Completion Report (Phase C — generated by the Lead)
 
-全タスク完了後、**Lead** が以下の手順でリッチ完了報告を生成する:
+After all tasks are complete, the **Lead** generates a rich completion report with the following steps:
 
-1. `git log --oneline {base_ref}..HEAD` で全 cherry-pick コミットを収集
-2. `git diff --stat {base_ref}..HEAD` で全体の変更規模を取得
-3. Plans.md の `cc:TODO` / `cc:WIP` 残タスクを抽出
-4. `harness-work` の「完了報告フォーマット」の Breezing テンプレートに従い出力
+1. Collect all cherry-pick commits with `git log --oneline {base_ref}..HEAD`
+2. Get the overall change size with `git diff --stat {base_ref}..HEAD`
+3. Extract remaining `cc:TODO` / `cc:WIP` tasks from Plans.md
+4. Output following the Breezing template of the "Completion Report Format" in `harness-work`
 
-> **生成者は Lead**。Worker や hook ではない。Lead が Phase C で git + Plans.md を読んで生成する。
+> **The generator is the Lead**, not the Worker or a hook. The Lead reads git + Plans.md in Phase C and generates it.
 
-### Phase 0: Planning Discussion（構造化 3 問チェック）
+### Phase 0: Planning Discussion (structured 3-question check)
 
-全タスク実行前に、以下の 3 問で計画の健全性を確認する。
-`--no-discuss` 指定時は全スキップ。
+Before running all tasks, confirm the plan's soundness with the following 3 questions.
+All are skipped when `--no-discuss` is specified.
 
-**Q1. スコープ確認**:
-> 「{{N}} 件のタスクを実行します。スコープは適切ですか？」
+**Q1. Scope check**:
+> "I will run {{N}} tasks. Is the scope appropriate?"
 
-多すぎる場合は優先度（Required > Recommended > Optional）で絞り込みを提案。
+When there are too many, propose narrowing by priority (Required > Recommended > Optional).
 
-**Q2. 依存関係確認**（Plans.md に Depends カラムがある場合のみ）:
-> 「タスク {{X}} は {{Y}} に依存しています。実行順序は合っていますか？」
+**Q2. Dependency check** (only when Plans.md has a Depends column):
+> "Task {{X}} depends on {{Y}}. Is the execution order correct?"
 
-Depends カラムを読み取り、依存チェーンを表示。循環依存があればエラー。
+Read the Depends column and show the dependency chain. Error on a circular dependency.
 
-**Q3. リスクフラグ**（`[needs-spike]` タスクがある場合のみ）:
-> 「タスク {{Z}} は [needs-spike] です。先に spike しますか？」
+**Q3. Risk flag** (only when there is a `[needs-spike]` task):
+> "Task {{Z}} is [needs-spike]. Spike it first?"
 
-spike 未完了の `[needs-spike]` タスクがある場合、spike を先行実行するか確認。
+When there is an incomplete-spike `[needs-spike]` task, confirm whether to run the spike first.
 
-3 問とも問題なければ、Phase A に進む（合計 30 秒で完了する設計）。
+If all 3 questions are fine, proceed to Phase A (designed to finish in 30 seconds total).
 
-### Universal Violations Injection（セッション内 Worker 間の学習伝播）
+### Universal Violations Injection (learning propagation between Workers within a session)
 
-同一 `/breezing` 起動内で蓄積された Reviewer の universal gotchas を次 Worker の briefing 冒頭に自動注入する。**同一セッション内のみ有効**（セッション終了で破棄、`session-memory` には書かない）。
+Auto-inject the Reviewer's universal gotchas accumulated within the same `/breezing` launch at the top of the next Worker's briefing. **Valid only within the same session** (discarded at session end; not written to `session-memory`).
 
 ```python
-# Phase A 開始時に Lead プロセスの in-memory 配列を初期化
-universal_violations = []  # List[str] — このセッション内で蓄積
+# Initialize the Lead process's in-memory array at the start of Phase A
+universal_violations = []  # List[str] — accumulated within this session
 
-# Phase B で Worker を spawn する直前、briefing 冒頭に注入:
+# Just before spawning a Worker in Phase B, inject at the top of the briefing:
 def build_worker_briefing(task, contract_path):
     header = ""
     if universal_violations:
         header = (
-            "🚨 同一セッションで既に検出された universal 違反（再発禁止）:\n"
+            "🚨 universal violations already detected in this session (do not recur):\n"
             + "\n".join(f"- {v}" for v in universal_violations)
             + "\n\n"
         )
-    return header + f"タスク: {task.内容}\nDoD: {task.DoD}\ncontract_path: {contract_path}\nmode: breezing"
+    return header + f"Task: {task.content}\nDoD: {task.DoD}\ncontract_path: {contract_path}\nmode: breezing"
 
-# Reviewer が review-result.v1 を返した後、Lead が scope="universal" のみ抽出して累積:
+# After the Reviewer returns review-result.v1, the Lead extracts only scope="universal" and accumulates:
 for update in reviewer_result.memory_updates:
-    # 後方互換: 文字列は task-specific 扱い → 無視
+    # Backward compat: a string is treated as task-specific → ignore
     if isinstance(update, str):
         continue
     if update.get("scope") == "universal":
         universal_violations.append(update["text"])
 ```
 
-**方針**: 過剰設計回避のため、`session-memory` や `decisions.md` への永続化は行わない。Lead プロセスの in-memory 配列に保持するだけで、`/breezing` セッション終了時に破棄する（issue #87 本文の方針）。
+**Policy**: to avoid over-engineering, do not persist to `session-memory` or `decisions.md`. Just keep it in the Lead process's in-memory array and discard it at the end of the `/breezing` session (the policy of issue #87's body).
 
-### 依存グラフに基づくタスク割り当て
+### Task Assignment Based on the Dependency Graph
 
-Plans.md に Depends カラムがある場合（v2 フォーマット）、依存グラフに従ってタスクを実行する:
+When Plans.md has a Depends column (v2 format), run tasks according to the dependency graph:
 
-1. **Depends が `-` のタスク**を先に実行。独立タスクが複数あれば並列 spawn 可能
-2. 各 Worker 完了後、Lead がレビュー→cherry-pick（harness-work Phase B 参照）
-3. 依存元タスクが main に cherry-pick されたら、そのタスクに依存していたタスクを次に実行
-4. 全タスクが完了するまで繰り返す
+1. Run **tasks whose Depends is `-`** first. If there are multiple independent tasks, parallel spawn is possible
+2. After each Worker completes, the Lead reviews → cherry-picks (see harness-work Phase B)
+3. Once a depended-on task is cherry-picked to main, run the tasks that depended on it next
+4. Repeat until all tasks are complete
 
-> **注意**: 各タスクの「Worker 完了→レビュー→cherry-pick」は逐次処理。
-> 並列化できるのは独立タスク（Depends が `-`）の Worker spawn 部分のみ。
+> **Note**: each task's "Worker done → review → cherry-pick" is sequential.
+> Only the Worker-spawn part of independent tasks (Depends is `-`) can be parallelized.
 
 ## Codex Native Orchestration
 
-Codex では native subagent を使う。
-代表的な制御面は `spawn_agent`, `wait`, `send_input`, `resume_agent`, `close_agent`。
+On Codex, use native subagents.
+The representative control surface is `spawn_agent`, `wait`, `send_input`, `resume_agent`, `close_agent`.
 
-> **Claude Code vs Codex の通信 API**（SSOT: `team-composition.md` の API マッピング表）:
-> - Claude Code: `SendMessage(to: agentId, message: "...")` で Worker に修正指示
-> - Codex: `resume_agent(agent_id)` で Worker を再開 → `send_input(agent_id, "...")` で指示送信
+> **Claude Code vs Codex communication APIs** (SSOT: the API mapping table in `team-composition.md`):
+> - Claude Code: instruct the Worker to fix with `SendMessage(to: agentId, message: "...")`
+> - Codex: resume the Worker with `resume_agent(agent_id)` → send instructions with `send_input(agent_id, "...")`
 >
-> harness-work の擬似コードは Claude Code 構文で記述。Codex 環境では上記に読み替えること。
+> The harness-work pseudo-code is written in Claude Code syntax. In a Codex environment, read it as the above.
 
 ## Related Skills
 
-- `harness-work` — 単一タスクからチーム実行まで（本体）
-- `harness-sync` — 進捗同期
-- `harness-review` — コードレビュー（breezing 内で自動起動）
+- `harness-work` — from a single task to team execution (the body)
+- `harness-sync` — progress sync
+- `harness-review` — code review (auto-launched within breezing)
