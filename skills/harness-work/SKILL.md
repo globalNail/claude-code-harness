@@ -2,10 +2,10 @@
 name: harness-work
 description: "HAR: Execute Plans.md tasks from single task to full parallel team run. Trigger: implement, execute, do everything, breezing, team run, parallel, composer, composer 2.5. Do NOT load for: planning, review, release, setup."
 description-en: "HAR: Execute Plans.md tasks from single task to full parallel team run. Trigger: implement, execute, do everything, breezing, team run, parallel, composer, composer 2.5. Do NOT load for: planning, review, release, setup."
-description-ja: "HAR:Plans.md タスクを1件から全並列チーム実行まで担当。実装して、実行して、全部やって、breezing、チーム実行、parallel、composer、コンポーザー、composer 2.5 で起動。プランニング・レビュー・リリース・セットアップには使わない。"
+description-ja: "HAR: Execute Plans.md tasks from a single task to a full parallel team run. Triggered by implement, execute, do everything, breezing, team run, parallel, composer, composer 2.5. Do not use for planning, review, release, or setup."
 kind: workflow
 purpose: "Execute Plans.md tasks end to end"
-trigger: "implement, execute, do everything, breezing, team run, parallel, composer, composer 2.5, composer mode, コンポーザー"
+trigger: "implement, execute, do everything, breezing, team run, parallel, composer, composer 2.5, composer mode"
 shape: workflow
 role: executor
 pair: harness-review
@@ -19,252 +19,252 @@ effort: high
 
 # Harness Work
 
-Harness の統合実行スキル。
-以下の旧スキルを統合:
+The integrated execution skill of Harness.
+It consolidates the following old skills:
 
-- `work` — Plans.md タスクの実装（スコープ自動判断）
-- `impl` — 機能実装（タスクベース）
-- `breezing` — チームフル自動実行
-- `parallel-workflows` — 並列ワークフロー最適化
-- `ci` — CI 失敗時の復旧
+- `work` — implement Plans.md tasks (auto scope decision)
+- `impl` — feature implementation (task-based)
+- `breezing` — full automatic team execution
+- `parallel-workflows` — parallel workflow optimization
+- `ci` — recovery on CI failure
 
 ## Quick Reference
 
-| ユーザー入力 | モード | 動作 |
+| User input | Mode | Behavior |
 |------------|--------|------|
-| `/harness-work` | **auto** | タスク数で自動判定（下記参照） |
-| `/harness-work all` | **auto** | 全未完了タスクを自動モードで実行 |
-| `/harness-work 3` | solo | タスク3だけ即実行 |
-| `/harness-work --parallel 5` | parallel | 5ワーカーで並列実行（強制） |
-| `/harness-work --codex` | codex | Codex CLI に委託（明示時のみ） |
+| `/harness-work` | **auto** | auto-decide by task count (see below) |
+| `/harness-work all` | **auto** | run all incomplete tasks in auto mode |
+| `/harness-work 3` | solo | immediately run only task 3 |
+| `/harness-work --parallel 5` | parallel | parallel run with 5 workers (forced) |
+| `/harness-work --codex` | codex | delegate to the Codex CLI (only when explicit) |
 | Cursor host (adapter candidate) | cursor | Task/subagent routing via `.cursor/AGENTS.md`; not auto-selected |
-| `/harness-work --breezing` | breezing | チーム実行を強制 |
-| `/harness-work 3 --plan roadmap` | solo | named Plans の `roadmap` からタスク3を実行 |
+| `/harness-work --breezing` | breezing | force team execution |
+| `/harness-work 3 --plan roadmap` | solo | run task 3 from the named Plans `roadmap` |
 
-## Execution Mode Auto Selection（フラグなし時の自動判定）
+## Execution Mode Auto Selection (auto-decision when no flag)
 
-明示的なモードフラグ（`--parallel`, `--breezing`, `--codex`）がない場合、
-対象タスク数に応じて最適なモードを自動選択する:
+When there is no explicit mode flag (`--parallel`, `--breezing`, `--codex`),
+auto-select the optimal mode by the target task count:
 
-| 対象タスク数 | 自動選択モード | 理由 |
+| Target task count | Auto-selected mode | Reason |
 |-------------|---------------|------|
-| **1 件** | Solo | オーバーヘッド最小。直接実装が最速 |
-| **2〜3 件** | Parallel（Task tool） | Worker 分離のメリットが出始める閾値 |
-| **4 件以上** | Breezing | Lead 調整 + Worker 並列 + Reviewer 独立の三者分離が効果的 |
+| **1** | Solo | minimal overhead. Direct implementation is fastest |
+| **2-3** | Parallel (Task tool) | the threshold where the benefit of Worker separation starts |
+| **4+** | Breezing | the three-way separation of Lead coordination + Worker parallelism + independent Reviewer is effective |
 
-### ルール
+### Rules
 
-1. **明示フラグは常にオートモードを上書き**する
-   - `--parallel N` → Parallel モード（タスク数に関係なく）
-   - `--breezing` → Breezing モード（タスク数に関係なく）
-   - `--codex` → Codex モード（タスク数に関係なく）
-2. **`--codex` は明示時のみ発動**。Codex CLI が未インストールの環境があるため、自動選択しない
-3. `--codex` は他モードと組み合わせ可能: `--codex --breezing` → Codex + Breezing
+1. **An explicit flag always overrides auto mode**
+   - `--parallel N` → Parallel mode (regardless of task count)
+   - `--breezing` → Breezing mode (regardless of task count)
+   - `--codex` → Codex mode (regardless of task count)
+2. **`--codex` fires only when explicit**. Since some environments do not have the Codex CLI installed, it is not auto-selected
+3. `--codex` can be combined with other modes: `--codex --breezing` → Codex + Breezing
 
-## Execution Backend Selection（実装バックエンド選択）
+## Execution Backend Selection
 
-バックエンド（どのランタイムが**実装するか**）は、実行モード（トポロジー: solo / parallel / breezing）と直交する。
-実行モードが「何ワーカーで・どう分割して回すか」を決めるのに対し、バックエンドは「実装の手を誰が動かすか」を決める。
+The backend (which runtime **implements**) is orthogonal to the execution mode (topology: solo / parallel / breezing).
+Whereas the execution mode decides "how many workers and how to split the run," the backend decides "who moves the hand that implements."
 
-| backend | 実装の担い手 | 委託コマンド |
+| backend | Who implements | Delegation command |
 |---------|------------|------------|
-| `claude`（既定） | Task subagent（`agents/worker.md`） | Agent tool で worker を spawn |
+| `claude` (default) | Task subagent (`agents/worker.md`) | spawn a worker with the Agent tool |
 | `codex` | Codex CLI | `bash "${HARNESS_PLUGIN_ROOT}/scripts/codex-companion.sh" task --write "<prompt>"` |
-| `cursor` | cursor-agent（model `composer-2.5-fast`） | `bash "${HARNESS_PLUGIN_ROOT}/scripts/cursor-companion.sh" task --write --workspace <worktree> "<prompt>"` |
+| `cursor` | cursor-agent (model `composer-2.5-fast`) | `bash "${HARNESS_PLUGIN_ROOT}/scripts/cursor-companion.sh" task --write --workspace <worktree> "<prompt>"` |
 
-### 解決手順
+### Resolution Procedure
 
-run 開始時に 1 回だけ解決する。backend 判定は **必ず resolver 経由**にし、`HARNESS_IMPL_BACKEND` env だけを直読みして判定しない:
+Resolve once at the start of the run. The backend decision must **always go through the resolver**; do not decide by reading only the `HARNESS_IMPL_BACKEND` env directly:
 
 ```bash
 bash "${HARNESS_PLUGIN_ROOT}/scripts/resolve-impl-backend.sh"
 ```
 
-precedence（高い順）: `--backend <v>` / `--cursor` / `--codex` フラグ > `HARNESS_IMPL_BACKEND` 環境変数 > プロジェクト `env.local` の同名行 > ユーザー `~/.config/claude-harness/impl-backend.env` の同名行 > 既定値 `claude`。プロジェクト設定はユーザースコープを上書きする。
-明示フラグ（`--backend` / `--cursor` / `--codex`）は env / file / default を常に上書きする。
+precedence (highest first): `--backend <v>` / `--cursor` / `--codex` flags > `HARNESS_IMPL_BACKEND` env var > the same-name line in the project `env.local` > the same-name line in the user `~/.config/claude-harness/impl-backend.env` > the default `claude`. Project settings override the user scope.
+An explicit flag (`--backend` / `--cursor` / `--codex`) always overrides env / file / default.
 
-### 自然言語 backend trigger
+### Natural Language backend trigger
 
-ユーザーが `composer` / `コンポーザー` / `Composer で` / `composer 2.5` / `composer モード` と言った場合は、`cursor backend` 指定として扱う。
-これは `--cursor` と同じ intent だが、backend の確定値は必ず `resolve-impl-backend.sh` で解決する。
-解決時は明示 override として `--backend cursor` を渡し、env / project / user file / default より優先させる。
-Lead は `composer` を Claude Worker 内の追加 agent と解釈せず、非 `claude` backend の規約どおり Worker agent を挟まずに `cursor-companion.sh` を直接呼ぶ。
+When the user says `composer` / `Composer with` / `composer 2.5` / `composer mode`, treat it as a `cursor backend` specification.
+This is the same intent as `--cursor`, but the resolved backend value must always be resolved with `resolve-impl-backend.sh`.
+When resolving, pass `--backend cursor` as an explicit override so it takes priority over env / project / user file / default.
+The Lead does not interpret `composer` as an additional agent inside the Claude Worker; following the non-`claude` backend convention, it calls `cursor-companion.sh` directly without inserting a Worker agent.
 
-### role-scoped 制約
+### role-scoped constraint
 
-バックエンドは **role-scoped**。解決済みバックエンドを使うのは実装（worker）ロールだけ。
-Reviewer と Advisor の両ロールは常に brain（`--host claude`、Opus）に固定する。
-Reviewer を cursor / codex バックエンドに routing しない（実装したバックエンドが自分の出力をレビューしてはならない）。
+The backend is **role-scoped**. Only the implementation (worker) role uses the resolved backend.
+Both the Reviewer and Advisor roles are always fixed to the brain (`--host claude`, Opus).
+Do not route the Reviewer to a cursor / codex backend (the backend that implemented must not review its own output).
 
 ```bash
-# 実装ロールだけ解決済み backend に従う（例: backend=cursor なら composer-2.5-fast を解決）
+# Only the implementation role follows the resolved backend (e.g. if backend=cursor, resolve composer-2.5-fast)
 bash "${HARNESS_PLUGIN_ROOT}/scripts/model-routing.sh" --host cursor --role worker --field model
-# review / advisor は常に claude（Opus）固定
+# review / advisor are always fixed to claude (Opus)
 bash "${HARNESS_PLUGIN_ROOT}/scripts/model-routing.sh" --host claude --role reviewer --field model
 bash "${HARNESS_PLUGIN_ROOT}/scripts/model-routing.sh" --host claude --role advisor --field model
 ```
 
-> モデル名の正本は `model-routing.sh` 側。本ドキュメント中の `composer-2.5-fast` は参照値であり、実際の解決は上記コマンドに従う（drift 防止）。
+> The authoritative source for model names is `model-routing.sh`. The `composer-2.5-fast` in this document is a reference value; the actual resolution follows the commands above (drift prevention).
 
-### 非 `claude` バックエンドのトポロジー（Worker 介在なし）
+### Topology of a non-`claude` backend (no Worker intervention)
 
-backend が `codex` または `cursor` の場合、**Lead は Worker agent (`claude-code-harness:worker`) を spawn しない**。
-代わりに Lead 自身が `cursor-companion.sh` / `codex-companion.sh` を直接呼ぶ。
-Worker 層の介在は backend=`claude` のときだけ。
+When the backend is `codex` or `cursor`, **the Lead does not spawn a Worker agent (`claude-code-harness:worker`)**.
+Instead, the Lead itself calls `cursor-companion.sh` / `codex-companion.sh` directly.
+Worker-layer intervention happens only when backend=`claude`.
 
-配線:
+Wiring:
 
-| backend | 経路 |
+| backend | Path |
 |---------|------|
-| `claude`（既定） | Lead → Worker (`claude-code-harness:worker` agent) → … → Lead review → cherry-pick |
+| `claude` (default) | Lead → Worker (`claude-code-harness:worker` agent) → … → Lead review → cherry-pick |
 | `codex` | Lead → `codex-companion.sh task --write` → Lead review → cherry-pick |
 | `cursor` | Lead → `cursor-companion.sh task --write --workspace <isolated-wt>` → Lead review → cherry-pick |
 
-非 claude backend で Worker を間に挟むと、Lead → Worker → companion → composer/codex と二段委譲になり、Worker の存在意義（agent 契約による self_review 5 件のゲート）が空回りする（非 claude では `worker-report.v1` も `self_review` も生成されないため）。Lead は Worker をスキップして companion を直接呼ぶ。
+On a non-claude backend, inserting a Worker in between makes it a two-stage delegation of Lead → Worker → companion → composer/codex, and the Worker's reason for being (the self_review 5-item gate via the agent contract) spins idle (since on non-claude, neither `worker-report.v1` nor `self_review` is generated). The Lead skips the Worker and calls the companion directly.
 
-非 claude backend の companion 呼び出しでも、Lead は先に専用 worktree を作り、companion stdout を `companion-result.v1` 相当の `{baseCommit, commit, worktreePath, branch, files_changed, summary}` に正規化してから既存の Lead review / cherry-pick 経路へ渡す。`REQUEST_CHANGES` 時は `SendMessage` を使わず、同じ worktree で `cursor-companion.sh` / `codex-companion.sh` を再実行し、`baseCommit..HEAD` を再レビューして range cherry-pick する。
+Even for a companion call on a non-claude backend, the Lead first creates a dedicated worktree, normalizes the companion stdout to a `companion-result.v1`-equivalent `{baseCommit, commit, worktreePath, branch, files_changed, summary}`, and then passes it to the existing Lead review / cherry-pick path. On `REQUEST_CHANGES`, instead of using `SendMessage`, re-run `cursor-companion.sh` / `codex-companion.sh` in the same worktree, re-review `baseCommit..HEAD`, and range cherry-pick.
 
-### 非 `claude` バックエンドの self_review ゲート
+### self_review gate of a non-`claude` backend
 
-backend が `codex` または `cursor` の場合、`worker-report.v1` も `self_review` 配列も生成されない。
-そのため Lead は self_review ゲートを**スキップ**し、Lead の diff レビューを唯一の品質ゲートとする（既存の codex path と同じ扱い）。
+When the backend is `codex` or `cursor`, neither `worker-report.v1` nor the `self_review` array is generated.
+So the Lead **skips** the self_review gate and makes the Lead's diff review the only quality gate (the same treatment as the existing codex path).
 
-### cursor バックエンドの banner（委託前に必須）
+### Banner for the cursor backend (required before delegation)
 
-backend が `cursor` のとき、Lead は委託前に次の 1 行 banner を必ず出力する:
+When the backend is `cursor`, the Lead must always output the following 1-line banner before delegation:
 
 ```
-⚠️ cursor backend: model=composer-2.5-fast / R01-R13 ガードレールは cursor-agent 内部に適用されない / 出力は Lead レビューまで untrusted
+⚠️ cursor backend: model=composer-2.5-fast / the R01-R13 guardrails do not apply inside cursor-agent / output is untrusted until the Lead review
 ```
 
-cursor の write 委託は専用 `.git` を持つ worktree 内で実行し、Lead が main へ cherry-pick する（cherry-pick 経路で R01-R13 が適用される）。
-ガバナンス詳細は `.claude/rules/cursor-cli-only.md` を参照。
+A cursor write delegation runs inside a worktree with a dedicated `.git`, and the Lead cherry-picks to main (R01-R13 apply on the cherry-pick path).
+For governance details see `.claude/rules/cursor-cli-only.md`.
 
-### Lead の cherry-pick 前ゲート（contract grep を必須）
+### The Lead's pre-cherry-pick gate (contract grep required)
 
-非 claude backend (cursor / codex) の出力を main にとり込む前に、Lead は **目視 diff + contract grep の二段ゲート**を必ず通す。目視 diff だけで APPROVE しない。
+Before taking a non-claude backend (cursor / codex) output into main, the Lead must always pass a **two-stage gate of visual diff + contract grep**. Do not APPROVE on the visual diff alone.
 
-| ゲート | コマンド | 検知できるもの |
+| Gate | Command | What it detects |
 |--------|----------|----------------|
-| diff 目視 | `git show <sha>` | 変更が意図どおりか・他ファイル touch なしか・support tier 表記不変か |
-| contract grep | `bash tests/test-support-claim-wording.sh` | 公開 support 表記の破壊 |
-| contract grep | `bash scripts/ci/check-consistency.sh` | i18n / locale / mirror / capability matrix の固定文字列契約破壊 |
-| contract grep | `bash tests/validate-plugin.sh` | plugin 配布契約・hook 配線 |
+| visual diff | `git show <sha>` | whether the change is as intended, no other files touched, support tier wording unchanged |
+| contract grep | `bash tests/test-support-claim-wording.sh` | breakage of the public support wording |
+| contract grep | `bash scripts/ci/check-consistency.sh` | breakage of the fixed-string contracts for i18n / locale / mirror / capability matrix |
+| contract grep | `bash tests/validate-plugin.sh` | the plugin distribution contract and hook wiring |
 
-**全 PASS のときだけ cherry-pick**。1 件でも fail なら revert または composer に再委託（同一文字列契約を保つよう明示）。
+**Cherry-pick only when all PASS**. If even one fails, revert or re-delegate to composer (explicitly to keep the same string contract).
 
-理由: docs / README / locale / capability-matrix / spec.md には grep で監視される **固定文字列契約**がある (例: `README_ja.md` の `5動詞ワークフロー`)。composer は表面的な言語的重複を機械的に削減する傾向があり、目視 diff では「綺麗な dedup」に見えても固定句を破壊しうる。
+Reason: docs / README / locale / capability-matrix / spec.md have **fixed-string contracts** monitored by grep (e.g. `5動詞ワークフロー` in `README_ja.md`). composer tends to mechanically reduce surface-level linguistic duplication, and even if a visual diff looks like a "clean dedup," it can break a fixed phrase.
 
-## オプション
+## Options
 
-| オプション | 説明 | デフォルト |
+| Option | Description | Default |
 |----------|------|----------|
-| `all` | 全未完了タスクを対象 | - |
-| `N` or `N-M` | タスク番号/範囲指定 | - |
-| `--parallel N` | 並列ワーカー数 | auto |
-| `--sequential` | 直列実行強制 | - |
-| `--codex` | Codex CLI で実装委託（明示時のみ、自動選択しない） | false |
-| `--backend <claude\|codex\|cursor>` | 明示バックエンド選択（worker ロールのみ適用、precedence 最上位） | claude |
-| `--cursor` | cursor backend（`--codex` と同様、明示時のみ。cursor-agent 未インストール環境があるため自動選択しない） | false |
-| `--plan NAME` | `plans/manifest.json` の named plan を使う | active/default |
-| `--no-commit` | 自動コミット抑制 | false |
-| `--resume <id\|latest>` | 前回セッション再開。長く空いた後は `/recap` 併用を推奨 | - |
-| `--breezing` | Lead/Worker/Reviewer のチーム実行 | false |
-| `--no-tdd` | TDD フェーズスキップ | false |
-| `--tdd-bypass` | 緊急時だけ TDD 強制を bypass。`HARNESS_TDD_BYPASS_REASON` または明示理由を audit に残す | false |
-| `--no-simplify` | Auto-Refinement スキップ | false |
-| `--auto-mode` | Harness 側の Auto Mode rollout を明示。CC 2.1.111 で不要になった `--enable-auto-mode` とは別物 | false |
+| `all` | target all incomplete tasks | - |
+| `N` or `N-M` | task number/range | - |
+| `--parallel N` | number of parallel workers | auto |
+| `--sequential` | force serial execution | - |
+| `--codex` | delegate implementation to the Codex CLI (only when explicit; not auto-selected) | false |
+| `--backend <claude\|codex\|cursor>` | explicit backend selection (applies to the worker role only; highest precedence) | claude |
+| `--cursor` | cursor backend (like `--codex`, only when explicit. Not auto-selected since some environments lack cursor-agent) | false |
+| `--plan NAME` | use the named plan in `plans/manifest.json` | active/default |
+| `--no-commit` | suppress auto-commit | false |
+| `--resume <id\|latest>` | resume the previous session. After a long gap, also using `/recap` is recommended | - |
+| `--breezing` | Lead/Worker/Reviewer team execution | false |
+| `--no-tdd` | skip the TDD phase | false |
+| `--tdd-bypass` | bypass TDD enforcement only in an emergency. Leave `HARNESS_TDD_BYPASS_REASON` or an explicit reason in the audit | false |
+| `--no-simplify` | skip Auto-Refinement | false |
+| `--auto-mode` | explicitly enable the Harness-side Auto Mode rollout. Different from `--enable-auto-mode`, which became unnecessary in CC 2.1.111 | false |
 
 ## Progressive Disclosure
 
-まずこの本文で入口、自動選択、停止条件だけを確認する。
-詳細は必要になった時だけ読む。
+First confirm only the entry point, auto-selection, and stop conditions in this body.
+Read the details only when needed.
 
-| 詳細 | 参照 |
+| Detail | Reference |
 |---|---|
-| Solo / Parallel / Codex / Breezing の具体手順 | `references/execution-modes.md` |
-| Codex review、Reviewer fallback、AI Residuals、修正ループ | `references/review-loop.md` |
-| Solo / Breezing 完了報告の生成 | `references/completion-report.md` |
-| テスト/CI 失敗時の再チケット化 | `references/failure-reticketing.md` |
-| 仕様正本チェックの基準 | `docs/plans/spec-ssot.md` |
+| Concrete steps of Solo / Parallel / Codex / Breezing | `references/execution-modes.md` |
+| Codex review, Reviewer fallback, AI Residuals, fix loop | `references/review-loop.md` |
+| Generating the Solo / Breezing completion report | `references/completion-report.md` |
+| Re-ticketing on test/CI failure | `references/failure-reticketing.md` |
+| Criteria for the spec-of-record check | `docs/plans/spec-ssot.md` |
 
-### 重要停止条件
+### Important Stop Conditions
 
-- `Plans.md` が旧フォーマットで DoD / Depends / Status を読めない時は停止する。
-- 仕様が実装判断に影響するのに project spec SSOT が見つからない時は、先に仕様正本を作成/更新してから実装する。
-- sprint-contract が required なのに ready でない時は実装に進まない。
-- critical / major review finding が残っている時は完了にしない。
-- テストを弱める、skip する、期待値を実装に合わせて緩める形では解決しない。
-- helper script は host project の `scripts/` ではなく `${HARNESS_PLUGIN_ROOT}/scripts/` から呼ぶ。
-- 複数 Plans.md がある場合は、1 run の中で plan を切り替えない。必要なら `--plan NAME` を明示して新しい run を開始する。
+- Stop when `Plans.md` is in the old format and DoD / Depends / Status cannot be read.
+- When the spec affects an implementation decision but the project spec SSOT is not found, create/update the spec of record first, then implement.
+- Do not proceed to implementation when the sprint-contract is required but not ready.
+- Do not mark complete while a critical / major review finding remains.
+- Do not resolve it by weakening tests, skipping them, or loosening expected values to match the implementation.
+- Call helper scripts from `${HARNESS_PLUGIN_ROOT}/scripts/`, not the host project's `scripts/`.
+- When there are multiple Plans.md, do not switch plans within one run. If needed, specify `--plan NAME` and start a new run.
 
-> **Token Optimization (v2.1.69+)**: git 操作を伴わない軽量タスクでは
-> plugin settings の `includeGitInstructions: false` を有効にして
-> プロンプトトークンを削減できる。
+> **Token Optimization (v2.1.69+)**: For lightweight tasks without git operations,
+> enable `includeGitInstructions: false` in the plugin settings to
+> reduce prompt tokens.
 
-> **Prompt Cache (CC 2.1.108+)**: 長めの実装や `--resume` を多用する作業では
-> `ENABLE_PROMPT_CACHING_1H=1` を優先する。
+> **Prompt Cache (CC 2.1.108+)**: For longer implementations or work that uses `--resume` heavily,
+> prefer `ENABLE_PROMPT_CACHING_1H=1`.
 
-## スコープダイアログ（引数なし時）
+## Scope Dialog (when no arguments)
 
 ```
 /harness-work
-どこまでやりますか?
-1) 次のタスク: Plans.md の次の未完了タスク → Solo で実行
-2) 全部（推奨）: 残りのタスクをすべて完了 → タスク数で自動モード選択
-3) 番号指定: タスク番号を入力（例: 3, 5-7）→ 件数で自動モード選択
+How far do you want to go?
+1) Next task: the next incomplete task in Plans.md → run in Solo
+2) Everything (recommended): complete all remaining tasks → auto mode selection by task count
+3) By number: enter a task number (e.g. 3, 5-7) → auto mode selection by count
 ```
 
-引数ありなら即実行（対話スキップ）:
-- `/harness-work all` → 全タスク、自動モード選択
-- `/harness-work 3-6` → 4件なので Breezing 自動選択
+With arguments, run immediately (skip the dialog):
+- `/harness-work all` → all tasks, auto mode selection
+- `/harness-work 3-6` → 4 tasks, so Breezing auto-selected
 
-## Effort レベル制御（Opus 4.8 / v2.1.111+）
+## Effort Level Control (Opus 4.8 / v2.1.111+)
 
-effort はモデルの推論強度を選ぶ正式なノブ。`low(○)/medium(◐)/high(●)/xhigh` の 4 段階で、
-`/effort auto` でデフォルトにリセットできる（`max` は v2.1.72 で廃止、`xhigh` が後継）。
+Effort is the official knob to choose the model's reasoning strength. It has 4 levels `low(○)/medium(◐)/high(●)/xhigh`,
+and can be reset to default with `/effort auto` (`max` was removed in v2.1.72; `xhigh` is the successor).
 
-Opus 4.8 では thinking は既定 off で、effort が推論深度の主レバー（過去のどの Opus より effort の影響が大きい）。
-「浅い推論」を観測したら prompt で回避せず effort を上げる。
-そのため複雑タスクの強化は **free-text marker（旧 `ultrathink`）を spawn prompt に注入する方式を廃止**し、
-複雑度スコアから **Worker spawn の effort tier を選ぶ**方式に統一する。
-これは `docs/model-routing-policy.md`（effort を free-text から推測しない）と
-`.claude/rules/opus-4-7-prompt-audit.md` 合格条件 5（`xhigh` は呼び出し側が選ぶ）と整合する。
+On Opus 4.8, thinking is off by default, and effort is the main lever of reasoning depth (the effort impact is larger than on any past Opus).
+When you observe "shallow reasoning," do not work around it with the prompt; raise the effort.
+Therefore, for strengthening complex tasks, **abolish the method of injecting a free-text marker (the old `ultrathink`) into the spawn prompt**,
+and unify on **choosing the Worker spawn effort tier from a complexity score**.
+This is consistent with `docs/model-routing-policy.md` (do not infer effort from free-text) and
+acceptance condition 5 of `.claude/rules/opus-4-7-prompt-audit.md` (`xhigh` is chosen by the caller).
 
-### 多要素スコアリング
+### Multi-factor Scoring
 
-タスク着手時に以下のスコアを合算する。
+At task start, sum the following scores.
 
-| 要素 | 条件 | スコア |
+| Factor | Condition | Score |
 |------|------|--------|
-| ファイル数 | 変更対象 4 ファイル以上 | +1 |
-| ディレクトリ | core/, guardrails/, security/ を含む | +1 |
-| キーワード | architecture, security, design, migration を含む | +1 |
-| 失敗履歴 | agent memory に同タスクの失敗記録あり | +2 |
-| 明示指定 | PM テンプレートに `effort: high` / `effort: xhigh`（旧 `ultrathink` も互換受理）記載あり | +3（自動採用） |
+| File count | 4+ files to change | +1 |
+| Directory | includes core/, guardrails/, security/ | +1 |
+| Keyword | includes architecture, security, design, migration | +1 |
+| Failure history | a failure record of the same task exists in agent memory | +2 |
+| Explicit specification | the PM template has `effort: high` / `effort: xhigh` (the old `ultrathink` is also accepted for compatibility) | +3 (auto-adopted) |
 
-### effort tier の決め方（注入しない）
+### How to Decide the effort tier (do not inject)
 
-スコアから effort tier を **escalation signal** として決める（`ultrathink` 等の marker 文字列を spawn prompt に **書かない**）。
-適用 lever は次の 2 つだけ:
+Decide the effort tier from the score as an **escalation signal** (do not **write** a marker string like `ultrathink` into the spawn prompt).
+There are only 2 applicable levers:
 
-- **session `/effort`**: 複雑タスクのバッチに入る前に host が `/effort high` / `/effort xhigh` を設定する（session 単位で効く確実な lever）。
-- **worker frontmatter**: `agents/worker.md` の `effort`（既定 `medium`）が floor。CC の Agent / Task spawn API は per-spawn の effort 指定を公開しないため、worker 1 体ごとに effort を上げる機構はない。スコアは `worker-report.v1` の `task_complexity_note` に記録し、Lead が session effort 引き上げの判断材料にする。
+- **session `/effort`**: before entering a batch of complex tasks, the host sets `/effort high` / `/effort xhigh` (a reliable session-level lever).
+- **worker frontmatter**: the `effort` in `agents/worker.md` (default `medium`) is the floor. Since CC's Agent / Task spawn API does not expose a per-spawn effort specification, there is no mechanism to raise effort for each worker individually. Record the score in the `task_complexity_note` of `worker-report.v1`, which the Lead uses as material to decide whether to raise the session effort.
 
-| スコア | code-risk（core/guardrails/security/architecture/migration を含む） | effort tier |
+| Score | code-risk (includes core/guardrails/security/architecture/migration) | effort tier |
 |--------|-----------------------------------|-------------|
-| 0-2 | 不問 | `medium`（Worker frontmatter 既定のまま） |
-| ≥ 3 | なし | `high` |
-| ≥ 3 | あり | `xhigh` |
+| 0-2 | regardless | `medium` (the Worker frontmatter default) |
+| ≥ 3 | no | `high` |
+| ≥ 3 | yes | `xhigh` |
 
-breezing モードでも同じロジックを適用する（harness-work が一本化して管理）。
-Worker は Sonnet 4.6 のため `xhigh` は実効 `high` にダウングレードされるが、tier 引き上げ自体は有効（`docs/effort-level-policy.md`）。
+Apply the same logic in breezing mode (harness-work manages it in one place).
+Since the Worker is Sonnet 4.6, `xhigh` is downgraded to an effective `high`, but the tier raise itself is effective (`docs/effort-level-policy.md`).
 
-## 実行モード詳細
+## Execution Mode Details
 
 ### Harness helper script root
 
-Harness が同梱する helper script は、作業対象プロジェクトの `scripts/` ではなく、必ず plugin bundle root から呼ぶ。
+Call the helper scripts Harness bundles from the plugin bundle root, never from the target project's `scripts/`.
 
 ```bash
 HARNESS_PLUGIN_ROOT="${HARNESS_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-}}"
@@ -277,12 +277,12 @@ if [ -z "$HARNESS_PLUGIN_ROOT" ] && [ -n "${CLAUDE_SKILL_DIR:-}" ]; then
 fi
 ```
 
-以降の `node "${HARNESS_PLUGIN_ROOT}/scripts/..."` / `bash "${HARNESS_PLUGIN_ROOT}/scripts/..."` は、この解決済み root を前提にする。
+The later `node "${HARNESS_PLUGIN_ROOT}/scripts/..."` / `bash "${HARNESS_PLUGIN_ROOT}/scripts/..."` assume this resolved root.
 
 ### Backend-resolved executor path (Solo / Parallel / Breezing)
 
-Solo / Parallel / Breezing は同じ resolver result から実装 executor を選ぶ。
-`harness-work 3 --cursor` と user/project `HARNESS_IMPL_BACKEND=cursor` は、1 件タスクでも local Read/Write/Edit/Bash に fall through してはいけない。
+Solo / Parallel / Breezing choose the implementation executor from the same resolver result.
+`harness-work 3 --cursor` and a user/project `HARNESS_IMPL_BACKEND=cursor` must not fall through to local Read/Write/Edit/Bash even for a single task.
 
 ```
 resolver_backend_arg = ""
@@ -349,113 +349,113 @@ def enter_non_claude_companion_review_loop(worker_result):
         git cherry-pick --no-commit {worker_result.baseCommit}..{worker_result.commit}
 ```
 
-Parallel は task ごとにこの resolver path を適用する。
-backend=`cursor` / `codex` の場合は native Worker spawn を使わず、task ごとに isolated companion worktree を作成して `companion-result.v1` に正規化してから non-Claude companion 専用の range review / cherry-pick loop に入る。
+Parallel applies this resolver path per task.
+When backend=`cursor` / `codex`, it does not use a native Worker spawn; it creates an isolated companion worktree per task, normalizes to `companion-result.v1`, then enters the non-Claude companion-specific range review / cherry-pick loop.
 
-### Solo モード（1 件時の自動選択）
+### Solo Mode (auto-selected for 1 task)
 
-1. Plans.md を読み込み、対象タスクを特定
-   - **Plans.md が存在しない場合**: `harness-plan create --ci` を自動呼び出し → Plans.md を生成して続行
-   - ヘッダーに DoD / Depends カラムがない場合: `Plans.md が旧フォーマットです。harness-plan create で再生成してください。` → **停止**
-   - **会話に未記載タスクがある場合**: 直前の会話コンテキストから要件を抽出し、Plans.md に `cc:TODO` で自動追記
-     - 抽出ロジック: ユーザー発言からアクション動詞（「〜を追加」「〜を修正」「〜を実装」）を検出
-     - 追記時は v2 フォーマット（Task / 内容 / DoD / Depends / Status）に準拠
-     - 追記後、ユーザーに「Plans.md に以下を追記しました」と表示（5 秒タイムアウト付きプロンプト、デフォルト: 続行）
-1.5. **タスク背景確認**（30 秒）:
-   - タスクの「内容」と「DoD」から **目的**（このタスクが解く課題）を 1 行で推論表示
-   - `git grep` / `Glob` で **影響範囲**（変更が及ぶファイル/モジュール）を推論表示
-   - 推論に自信がある場合: そのまま実装に進む（フロー遅延なし）
-   - 推論に自信がない場合: ユーザーに 1 問だけ確認（「この理解で合っていますか？」）
-1.6. **仕様正本 preflight**:
-   - 既存の project spec SSOT を探す（例: `docs/spec/00-project-spec.md`, `docs/ARCHITECTURE.md`, `docs/HANDOFF.md`, `docs/oem/PROJECT_COMPASS.md`, `docs/specs/`）
-   - task が product behavior / API / data model / permission / billing / integration / tenant boundary を変える場合、spec がなければ `docs/spec/00-project-spec.md` を作る
-   - spec が古い、または task と矛盾する場合は、実装前に spec を更新する
-   - typo / format / dependency bump / docs-only / 動作変更なし refactor は skip 理由を残して続行する
-   - Worker / Reviewer へ渡す context には `spec_path` または `spec_skip_reason` を含める
-2. タスクを `cc:WIP` に更新
-3. **TDD フェーズ**（`[skip:tdd]` なし & テストFW存在時）:
-   a. テストファイルを先に作成（Red）
-   b. 失敗を確認
-   c. `bash "${HARNESS_PLUGIN_ROOT}/scripts/log-tdd-red.sh"` で `.claude/state/tdd-red-log/<task-id>.jsonl` に FAIL 証跡を残す。script が利用できない環境では、literal な failing test output を worker-report の `self_review` evidence に添付する
-   d. `--tdd-bypass` を使う場合は、`HARNESS_TDD_BYPASS=1` と `HARNESS_TDD_BYPASS_REASON="<理由>"` を明示し、TDD を省略した理由を sprint-contract / worker-report に残す
-4. `node "${HARNESS_PLUGIN_ROOT}/scripts/generate-sprint-contract.js" <task-id>` で `sprint-contract.json` を生成
-5. Reviewer 観点の追記を `bash "${HARNESS_PLUGIN_ROOT}/scripts/enrich-sprint-contract.sh"` で加え、`bash "${HARNESS_PLUGIN_ROOT}/scripts/ensure-sprint-contract-ready.sh"` で approved を確認
-6. **Advisor consult（必要時のみ）**:
-   - 高リスク task（`needs-spike` / `security-sensitive` / `state-migration`）は、初回実行前に 1 回だけ相談する
-   - 同じ原因の失敗が 2 回続いたら、3 回目に入る前に相談する
-   - plateau（行き詰まり検知）が `PIVOT_REQUIRED` を返した時は、ユーザーへ止めて投げる前に 1 回だけ相談する
-   - 相談結果は `advisor-response.v1` で受け取り、`PLAN` は進め方の組み替え、`CORRECTION` は局所修正、`STOP` は即エスカレーションとして扱う
-   - 同じ `trigger_hash` では 1 回しか相談しない。task ごとの相談回数は最大 3 回
-7. backend-resolved executor path でコードを実装（Green）
-   - backend=`claude`: local / native Read/Write/Edit/Bash path で実装
-   - backend=`cursor` / `codex`: 上記 companion worktree path で実装し、`companion-result.v1` を共通 review loop に渡す
-8. `/simplify` で Auto-Refinement（`--no-simplify` で省略可）
-9. **自動レビューステージ**（「レビューループ」参照）:
-   - Codex exec 優先でレビュー実行 → フォールバックで内部 Reviewer agent
-   - `sprint-contract.json` の `reviewer_profile` が `runtime` の場合は `bash "${HARNESS_PLUGIN_ROOT}/scripts/run-contract-review-checks.sh"` を実行
-   - REQUEST_CHANGES の場合: 指摘を元に修正→再レビュー（`MAX_REVIEWS = read_contract(contract_path, ".review.max_iterations") or 3`）
-   - APPROVE で次ステップへ。self-check だけでは完了を確定しない
-10. `bash "${HARNESS_PLUGIN_ROOT}/scripts/write-review-result.sh"` で review artifact を正規化して保存（browser profile は `--browser-result` を渡し、`browser_verdict == PENDING_BROWSER` の時は static verdict を採用）
-11. `git commit` で自動コミット（`--no-commit` で省略可）
-12. タスクを `cc:完了` に更新（commit hash 付与）
-   - `git log --oneline -1` で直近の commit hash（短縮形 7 文字）を取得
-   - Plans.md の Status を `cc:完了 [a1b2c3d]` 形式で更新
-   - commit がない場合（`--no-commit` 時）は hash なしで `cc:完了` のみ
-13. **リッチ完了報告**（「完了報告フォーマット」参照）
-14. **失敗時の自動再計画**（テスト/CI 失敗時のみ）:
-    - テスト実行結果を確認
-    - 失敗した場合: 修正タスク案を state に保存し、承認コマンド経由で Plans.md に追加（「失敗タスクの自動再チケット化」参照）
-    - 成功した場合: 次タスクへ進む
+1. Read Plans.md and identify the target task
+   - **If Plans.md does not exist**: auto-call `harness-plan create --ci` → generate Plans.md and continue
+   - If the header has no DoD / Depends columns: `Plans.md is in the old format. Regenerate it with harness-plan create.` → **stop**
+   - **If there is a task not written in the conversation**: extract requirements from the immediately preceding conversation context and auto-append to Plans.md as `cc:TODO`
+     - Extraction logic: detect action verbs ("add X", "fix X", "implement X") from the user's statement
+     - When appending, comply with the v2 format (Task / Content / DoD / Depends / Status)
+     - After appending, show the user "Appended the following to Plans.md" (a prompt with a 5-second timeout, default: continue)
+1.5. **Task background confirmation** (30 seconds):
+   - From the task's "Content" and "DoD", infer and show the **purpose** (the problem this task solves) in 1 line
+   - With `git grep` / `Glob`, infer and show the **impact range** (files/modules the change reaches)
+   - If confident in the inference: proceed straight to implementation (no flow delay)
+   - If not confident: confirm with the user with just 1 question ("Is this understanding correct?")
+1.6. **Spec-of-record preflight**:
+   - Look for an existing project spec SSOT (e.g. `docs/spec/00-project-spec.md`, `docs/ARCHITECTURE.md`, `docs/HANDOFF.md`, `docs/oem/PROJECT_COMPASS.md`, `docs/specs/`)
+   - If the task changes product behavior / API / data model / permission / billing / integration / tenant boundary and there is no spec, create `docs/spec/00-project-spec.md`
+   - If the spec is stale or contradicts the task, update the spec before implementation
+   - For typo / format / dependency bump / docs-only / no-behavior-change refactor, leave a skip reason and continue
+   - Include `spec_path` or `spec_skip_reason` in the context passed to the Worker / Reviewer
+2. Update the task to `cc:WIP`
+3. **TDD phase** (when no `[skip:tdd]` & a test FW exists):
+   a. Create the test file first (Red)
+   b. Confirm the failure
+   c. Leave FAIL evidence in `.claude/state/tdd-red-log/<task-id>.jsonl` with `bash "${HARNESS_PLUGIN_ROOT}/scripts/log-tdd-red.sh"`. In an environment where the script is unavailable, attach the literal failing test output to the `self_review` evidence of the worker-report
+   d. When using `--tdd-bypass`, explicitly set `HARNESS_TDD_BYPASS=1` and `HARNESS_TDD_BYPASS_REASON="<reason>"`, and leave the reason for skipping TDD in the sprint-contract / worker-report
+4. Generate `sprint-contract.json` with `node "${HARNESS_PLUGIN_ROOT}/scripts/generate-sprint-contract.js" <task-id>`
+5. Add Reviewer-perspective additions with `bash "${HARNESS_PLUGIN_ROOT}/scripts/enrich-sprint-contract.sh"`, and confirm approved with `bash "${HARNESS_PLUGIN_ROOT}/scripts/ensure-sprint-contract-ready.sh"`
+6. **Advisor consult (only when needed)**:
+   - For a high-risk task (`needs-spike` / `security-sensitive` / `state-migration`), consult once before the first run
+   - When the same cause of failure happened twice, consult before entering the 3rd
+   - When the plateau (stuck detection) returns `PIVOT_REQUIRED`, consult once before stopping and handing off to the user
+   - Receive the consultation result as `advisor-response.v1`; treat `PLAN` as a reshuffle of the approach, `CORRECTION` as a local fix, `STOP` as an immediate escalation
+   - Consult only once per the same `trigger_hash`. The max consultations per task is 3
+7. Implement the code via the backend-resolved executor path (Green)
+   - backend=`claude`: implement via the local / native Read/Write/Edit/Bash path
+   - backend=`cursor` / `codex`: implement via the companion worktree path above and pass `companion-result.v1` to the common review loop
+8. Auto-Refinement with `/simplify` (can be skipped with `--no-simplify`)
+9. **Automatic review stage** (see "Review Loop"):
+   - Run the review with Codex exec first → fall back to the internal Reviewer agent
+   - When the `reviewer_profile` in `sprint-contract.json` is `runtime`, run `bash "${HARNESS_PLUGIN_ROOT}/scripts/run-contract-review-checks.sh"`
+   - On REQUEST_CHANGES: fix based on the findings → re-review (`MAX_REVIEWS = read_contract(contract_path, ".review.max_iterations") or 3`)
+   - Proceed to the next step on APPROVE. Do not finalize completion by self-check alone
+10. Normalize and save the review artifact with `bash "${HARNESS_PLUGIN_ROOT}/scripts/write-review-result.sh"` (for the browser profile, pass `--browser-result`; when `browser_verdict == PENDING_BROWSER`, adopt the static verdict)
+11. Auto-commit with `git commit` (can be skipped with `--no-commit`)
+12. Update the task to `cc:完了` (with the commit hash)
+   - Get the latest commit hash (short 7 chars) with `git log --oneline -1`
+   - Update the Plans.md Status in the `cc:完了 [a1b2c3d]` form
+   - When there is no commit (with `--no-commit`), only `cc:完了` without a hash
+13. **Rich completion report** (see "Completion Report Format")
+14. **Auto-replanning on failure** (only on test/CI failure):
+    - Check the test results
+    - On failure: save a fix-task proposal to state and add it to Plans.md via the approval command (see "Auto Re-ticketing of Failed Tasks")
+    - On success: proceed to the next task
 
-### Parallel モード（2〜3 件時の自動選択 / `--parallel N` で強制）
+### Parallel Mode (auto-selected for 2-3 tasks / forced with `--parallel N`)
 
-`[P]` マーク付きタスクを N ワーカーで並列実行。
-`--parallel N` で明示指定した場合は、タスク数に関係なくこのモードを使用。
-同一ファイルへの書き込みが競合する場合は git worktree で分離。
-各 task の実装 executor は Backend-resolved executor path に従う。
-`--parallel N --cursor`、`--backend cursor`、または default `HARNESS_IMPL_BACKEND=cursor` の場合、Parallel でも native Worker spawn ではなく task ごとの Cursor companion worktree を使う。
+Run `[P]`-marked tasks in parallel with N workers.
+When explicitly specified with `--parallel N`, use this mode regardless of task count.
+When writes to the same file conflict, separate them with a git worktree.
+Each task's implementation executor follows the Backend-resolved executor path.
+With `--parallel N --cursor`, `--backend cursor`, or the default `HARNESS_IMPL_BACKEND=cursor`, Parallel too uses a per-task Cursor companion worktree rather than a native Worker spawn.
 
-### Codex モード（`--codex` 明示時のみ）
+### Codex Mode (only when `--codex` is explicit)
 
-公式プラグイン `codex-plugin-cc` の companion 経由で Codex CLI にタスクを委託する。
+Delegate the task to the Codex CLI via the companion of the official plugin `codex-plugin-cc`.
 
 ```bash
-# タスク委託（書き込み可能・worktree 分離）
+# Task delegation (writable, worktree-isolated)
 BASE_REF="$(git rev-parse HEAD)"
 WT_ID="codex-$(date +%Y%m%d-%H%M%S)-$$"
 WORKTREE_PATH=".claude/worktrees/${WT_ID}"
 git worktree add -b "codex-work/${WT_ID}" "$WORKTREE_PATH" "$BASE_REF"
 HARNESS_CODEX_PRIMARY_ENV_STATE_FILE="$WORKTREE_PATH/.claude/state/codex-primary-environment.json" \
   bash "${HARNESS_PLUGIN_ROOT}/scripts/codex-companion.sh" task --write -C "$WORKTREE_PATH" \
-  "タスク内容。完了前にこの worktree で exactly one git commit を作成してください。"
+  "Task content. Create exactly one git commit in this worktree before finishing."
 
-# stdin 経由（大きなプロンプト向け）
+# Via stdin (for large prompts)
 CODEX_PROMPT=$(mktemp /tmp/codex-prompt-XXXXXX.md)
-# タスク内容を書き出し
+# write out the task content
 cat "$CODEX_PROMPT" | HARNESS_CODEX_PRIMARY_ENV_STATE_FILE="$WORKTREE_PATH/.claude/state/codex-primary-environment.json" \
   bash "${HARNESS_PLUGIN_ROOT}/scripts/codex-companion.sh" task --write -C "$WORKTREE_PATH"
 rm -f "$CODEX_PROMPT"
 
-# Lead review 後に承認されたら range を取り込む
+# After the Lead review, take in the range if approved
 git -C "$WORKTREE_PATH" diff "$BASE_REF..HEAD"
 WORKTREE_HEAD="$(git -C "$WORKTREE_PATH" rev-parse HEAD)"
 git cherry-pick --no-commit "$BASE_REF..$WORKTREE_HEAD"
 ```
 
-companion は App Server Protocol 経由で Codex と通信し、
-Job 管理・thread resume・構造化出力を提供する。
-結果を検証し、品質基準を満たさない場合は自力で修正。
+The companion communicates with Codex via the App Server Protocol and
+provides job management, thread resume, and structured output.
+Verify the result, and fix it yourself if it does not meet the quality bar.
 
-### Cursor モード（adapter candidate、自動選択しない）
+### Cursor Mode (adapter candidate, not auto-selected)
 
-Cursor host では `.cursor/AGENTS.md` と `.cursor-plugin/plugin.json` が
-bootstrap route。Cursor は `candidate` のまま — supported claim は禁止。
+On a Cursor host, `.cursor/AGENTS.md` and `.cursor-plugin/plugin.json` are
+the bootstrap route. Cursor stays `candidate` — a supported claim is prohibited.
 
-- **Solo / Parallel**: Task tool または `.cursor/agents/worker.md` subagent
-- **Breezing**: Worker 並列は non-overlapping file groups のみ;
-  Reviewer / cherry-pick / Advisor は core どおり直列
-- **Multitask / background agents**: smoke target のみ。Claude Agent Teams parity
-  を主張しない
+- **Solo / Parallel**: Task tool or the `.cursor/agents/worker.md` subagent
+- **Breezing**: Worker parallelism only for non-overlapping file groups;
+  Reviewer / cherry-pick / Advisor stay serial as in core
+- **Multitask / background agents**: smoke target only. Do not claim Claude Agent Teams
+  parity
 
 Model routing:
 
@@ -463,84 +463,83 @@ Model routing:
 bash scripts/model-routing.sh --host cursor --role worker --format json
 ```
 
-Explicit Task/subagent `model` が routed default より優先。
+An explicit Task/subagent `model` takes priority over the routed default.
 
-検証:
+Verification:
 
 ```bash
 bash tests/test-cursor-adapter-candidate.sh
 ```
 
-### Breezing モード（4 件以上で自動選択 / `--breezing` で強制）
+### Breezing Mode (auto-selected for 4+ / forced with `--breezing`)
 
-Lead / Worker / Advisor / Reviewer の役割分離でチーム実行する。
-Codex では `spawn_agent`, `wait`, `send_input`, `resume_agent`, `close_agent`
-を使った native subagent orchestration を前提にし、
-古い TeamCreate / TaskCreate ベースの説明を採らない。
-Cursor では Task/subagent/background agents へ mapping するが、
-review/cherry-pick の直列責務は core 側に残す（adapter smoke target）。
+Run as a team with role separation of Lead / Worker / Advisor / Reviewer.
+On Codex, assume native subagent orchestration using `spawn_agent`, `wait`, `send_input`, `resume_agent`, `close_agent`,
+and do not adopt the old TeamCreate / TaskCreate-based explanation.
+On Cursor, map to Task/subagent/background agents, but
+keep the serial responsibility of review/cherry-pick on the core side (adapter smoke target).
 
-**権限ポリシー**:
-- 現行の shipped default は `bypassPermissions`
-- `--auto-mode` は互換な親セッション向けの opt-in rollout フラグとして扱う
-- `permissions.defaultMode` や agent frontmatter の `permissionMode` には未文書化の `autoMode` 値を書かない
+**Permission policy**:
+- The current shipped default is `bypassPermissions`
+- Treat `--auto-mode` as an opt-in rollout flag for a compatible parent session
+- Do not write the undocumented `autoMode` value in `permissions.defaultMode` or in the agent frontmatter `permissionMode`
 
-> **CC v2.1.69+**: nested teammates はプラットフォーム側で禁止されるため、
-> Worker/Reviewer プロンプトには冗長な nested 防止文言を追加しない。
+> **CC v2.1.69+**: Since nested teammates are prohibited on the platform side,
+> do not add redundant nesting-prevention wording to the Worker/Reviewer prompt.
 
 ```
 Lead (this agent)
-├── Worker (task-worker agent) — 実装担当
-├── Advisor (claude-code-harness:advisor) — 方針助言
-└── Reviewer (code-reviewer agent) — レビュー担当
+├── Worker (task-worker agent) — implementer
+├── Advisor (claude-code-harness:advisor) — direction advice
+└── Reviewer (code-reviewer agent) — reviewer
 ```
 
-**Phase A: Pre-delegate（準備）**:
-1. Plans.md を読み込み、対象タスクを特定
-2. 依存グラフを解析し、実行順序を決定（Depends カラム）
-3. 各タスクの effort スコアリング（effort tier 判定 — high/xhigh）
-4. `node "${HARNESS_PLUGIN_ROOT}/scripts/generate-sprint-contract.js"` で `sprint-contract.json` を生成
-5. `bash "${HARNESS_PLUGIN_ROOT}/scripts/enrich-sprint-contract.sh"` で Reviewer 観点を加え、`bash "${HARNESS_PLUGIN_ROOT}/scripts/ensure-sprint-contract-ready.sh"` で未承認なら停止
+**Phase A: Pre-delegate (preparation)**:
+1. Read Plans.md and identify the target tasks
+2. Analyze the dependency graph and decide the execution order (Depends column)
+3. effort-score each task (effort tier decision — high/xhigh)
+4. Generate `sprint-contract.json` with `node "${HARNESS_PLUGIN_ROOT}/scripts/generate-sprint-contract.js"`
+5. Add Reviewer perspectives with `bash "${HARNESS_PLUGIN_ROOT}/scripts/enrich-sprint-contract.sh"`, and stop if unapproved with `bash "${HARNESS_PLUGIN_ROOT}/scripts/ensure-sprint-contract-ready.sh"`
 
-**Phase B: Delegate（Worker spawn → 必要時 Advisor → レビュー → cherry-pick）**:
+**Phase B: Delegate (Worker spawn → Advisor when needed → review → cherry-pick)**:
 
-各タスクについて以下を**逐次**実行する（依存順）:
+Run the following **serially** (in dependency order) for each task:
 
-> **API 注記**: 以下は Claude Code の API 構文で記述。
-> Codex 環境では `Agent(...)` → `spawn_agent(...)`, `SendMessage(...)` → `send_input(...)` に読み替え。
-> 詳細は `team-composition.md` の API マッピング表を参照。
+> **API note**: the following is written in Claude Code's API syntax.
+> In a Codex environment, read `Agent(...)` → `spawn_agent(...)`, `SendMessage(...)` → `send_input(...)`.
+> For details see the API mapping table in `team-composition.md`.
 
 ```
 for task in execution_order:
-    # B-1. sprint-contract を生成
+    # B-1. Generate the sprint-contract
     contract_path = bash("node \"${HARNESS_PLUGIN_ROOT}/scripts/generate-sprint-contract.js\" {task.number}")
-    contract_path = bash("bash \"${HARNESS_PLUGIN_ROOT}/scripts/enrich-sprint-contract.sh\" {contract_path} --check \"DoD を reviewer 観点で確認\" --approve")
+    contract_path = bash("bash \"${HARNESS_PLUGIN_ROOT}/scripts/enrich-sprint-contract.sh\" {contract_path} --check \"Confirm the DoD from the reviewer's perspective\" --approve")
     bash("bash \"${HARNESS_PLUGIN_ROOT}/scripts/ensure-sprint-contract-ready.sh\" {contract_path}")
 
-    # B-2. Worker spawn（フォアグラウンド、worktree 分離）
-    # Agent tool の戻り値に agentId が含まれる — 修正ループで SendMessage に使用
-    Plans.md: task.status = "cc:WIP"  # 着手時に更新（未着手タスクは cc:TODO のまま）
+    # B-2. Worker spawn (foreground, worktree-isolated)
+    # The Agent tool's return value includes agentId — used for SendMessage in the fix loop
+    Plans.md: task.status = "cc:WIP"  # update on start (untouched tasks stay cc:TODO)
 
-    # 逐次 /harness-work を連打している時も universal violations を伝播させる
-    # （初回実行時は universal_violations = [] で初期化済み想定）
+    # Propagate universal violations even when hammering /harness-work serially
+    # (assumes universal_violations = [] was initialized on the first run)
     briefing_header = ""
     if universal_violations:
         briefing_header = (
-            "🚨 同一セッションで既に検出された universal 違反（再発禁止）:\n"
+            "🚨 universal violations already detected in this session (do not recur):\n"
             + "\n".join(f"- {v}" for v in universal_violations)
             + "\n\n"
         )
 
     worker_result = Agent(
         subagent_type="claude-code-harness:worker",
-        prompt=briefing_header + "タスク: {task.内容}\nDoD: {task.DoD}\ncontract_path: {contract_path}\nmode: breezing",
+        prompt=briefing_header + "Task: {task.content}\nDoD: {task.DoD}\ncontract_path: {contract_path}\nmode: breezing",
         isolation="worktree",
-        run_in_background=false  # フォアグラウンドで実行 → Worker 完了まで待機
+        run_in_background=false  # run in foreground → wait until the Worker completes
     )
-    worker_id = worker_result.agentId  # SendMessage 用に保持
-    # worker_result には {commit, worktreePath, files_changed, summary} が含まれる
+    worker_id = worker_result.agentId  # keep for SendMessage
+    # worker_result includes {commit, worktreePath, files_changed, summary}
 
-    # B-3. Worker が advice request を返した時だけ、Lead が Advisor を呼ぶ
+    # B-3. Only when the Worker returns an advice request does the Lead call the Advisor
     if worker_result.type == "advisor-request.v1":
         advisor_result = Advisor(
             prompt=worker_result.request_json
@@ -550,32 +549,32 @@ for task in execution_order:
             message="advisor-response.v1: {advisor_result}"
         )
 
-    # B-3.5. self_review ゲート（Reviewer spawn 前、Lead が機械的に検証）
-    # Worker の worker-report.v1 に active self_review rules がそろい、全 verified=true かつ evidence 非空であること
-    # tdd.enforce.enabled=true かつ tdd_required=true の時は `tdd-red-evidence-attached` も active rule として必須
-    # verified=false または evidence=="" が 1 件でもあれば Reviewer を spawn せず Worker に差し戻す
+    # B-3.5. self_review gate (before Reviewer spawn, the Lead verifies mechanically)
+    # The Worker's worker-report.v1 must have the active self_review rules, all verified=true with non-empty evidence
+    # When tdd.enforce.enabled=true and tdd_required=true, `tdd-red-evidence-attached` is also a required active rule
+    # If even one is verified=false or evidence=="", do not spawn the Reviewer and send it back to the Worker
     self_review_failures = 0
-    MAX_SELF_REVIEW_RETRIES = 2  # 3 回目 (retries=2) で Lead が escalate
+    MAX_SELF_REVIEW_RETRIES = 2  # the Lead escalates on the 3rd (retries=2)
     while True:
         unverified = [
             r for r in worker_result.self_review
             if (not r.get("verified")) or (not r.get("evidence"))
         ]
         if not unverified:
-            break  # 全 rule verified → B-4 (実レビュー) へ進む
+            break  # all rules verified → proceed to B-4 (actual review)
         self_review_failures += 1
         if self_review_failures > MAX_SELF_REVIEW_RETRIES:
-            # 3 回目でも未確認項目あり → Lead に escalate
-            Plans.md: task.status = "cc:TODO"  # 着手前に戻す
-            raise EscalationError(f"self_review が 3 回の差し戻しでも未確認 (rules: {[u['rule'] for u in unverified]})")
-        # Worker に差し戻し (Reviewer spawn せず)
+            # still unverified on the 3rd → escalate to the Lead
+            Plans.md: task.status = "cc:TODO"  # revert to before start
+            raise EscalationError(f"self_review still unverified after 3 send-backs (rules: {[u['rule'] for u in unverified]})")
+        # Send back to the Worker (do not spawn the Reviewer)
         SendMessage(
             to=worker_id,
-            message=f"self_review に未確認 rule があります: {[u['rule'] for u in unverified]}。各 rule の evidence を実コマンド出力または literal テスト結果で埋め、TDD 必須時は .claude/state/tdd-red-log/<task-id>.jsonl または literal failing test output を添えて verified=true にしてから amend してください"
+            message=f"self_review has unverified rules: {[u['rule'] for u in unverified]}. Fill each rule's evidence with actual command output or literal test results, and when TDD is required, attach .claude/state/tdd-red-log/<task-id>.jsonl or literal failing test output, set verified=true, then amend"
         )
         worker_result = wait_for_response(worker_id)
 
-    # B-4. Lead がレビュー実行（Codex exec 優先）
+    # B-4. The Lead runs the review (Codex exec first)
     diff_text = git("-C", worker_result.worktreePath, "show", worker_result.commit)
     verdict = codex_exec_review(diff_text) or reviewer_agent_review(diff_text)
     profile = jq(contract_path, ".review.reviewer_profile")
@@ -586,10 +585,10 @@ for task in execution_order:
         if runtime_verdict == "REQUEST_CHANGES":
             verdict = "REQUEST_CHANGES"
         elif runtime_verdict == "DOWNGRADE_TO_STATIC":
-            pass  # runtime 検証コマンドなし → static verdict をそのまま使う
+            pass  # no runtime verification command → use the static verdict as-is
     browser_result = ""
     if profile == "browser":
-        # browser artifact から route / browser_mode / execution_instructions を再利用して browser runner を起動する。
+        # Reuse route / browser_mode / execution_instructions from the browser artifact to launch the browser runner.
         browser_artifact = bash("bash \"${HARNESS_PLUGIN_ROOT}/scripts/generate-browser-review-artifact.sh\" {contract_path}")
         browser_result = bash("bash \"${HARNESS_PLUGIN_ROOT}/scripts/browser-review-runner.sh\" {browser_artifact}")
         browser_verdict = jq(browser_result, ".browser_verdict")
@@ -597,318 +596,318 @@ for task in execution_order:
             verdict = "REQUEST_CHANGES"
         elif browser_verdict == "APPROVE" and verdict != "REQUEST_CHANGES":
             verdict = "APPROVE"
-        # browser_verdict == PENDING_BROWSER のときは static verdict を維持する
-    # review_input が DOWNGRADE_TO_STATIC の場合は static review 結果を使う
+        # When browser_verdict == PENDING_BROWSER, keep the static verdict
+    # When review_input is DOWNGRADE_TO_STATIC, use the static review result
     if review_input != "review-output.json" and jq(review_input, ".verdict") == "DOWNGRADE_TO_STATIC":
-        review_input = "review-output.json"  # static review の結果にフォールバック
+        review_input = "review-output.json"  # fall back to the static review result
     bash("bash \"${HARNESS_PLUGIN_ROOT}/scripts/write-review-result.sh\" {review_input} {latest_commit} --browser-result {browser_result}")
 
-    # B-5. 修正ループ（REQUEST_CHANGES 時、contract の max_iterations まで）
-    # Worker はフォアグラウンドで完了済みだが、SendMessage で再開可能
-    # （CC: SendMessage(to: agentId) / Codex: resume_agent(agent_id) + send_input）
+    # B-5. Fix loop (on REQUEST_CHANGES, up to the contract's max_iterations)
+    # The Worker completed in the foreground but can be resumed with SendMessage
+    # (CC: SendMessage(to: agentId) / Codex: resume_agent(agent_id) + send_input)
     review_count = 0
-    # sprint-contract が存在するときのみ max_iterations を読む。存在しない場合は 3（後方互換）
+    # Read max_iterations only when the sprint-contract exists. Otherwise 3 (backward compat)
     MAX_REVIEWS = read_contract(contract_path, ".review.max_iterations") or 3
     latest_commit = worker_result.commit
     while verdict == "REQUEST_CHANGES" and review_count < MAX_REVIEWS:
-        SendMessage(to=worker_id, message="指摘内容: {issues}\n修正して amend してください")
-        # Worker が修正 → amend → 更新された commit hash を返す
+        SendMessage(to=worker_id, message="Findings: {issues}\nFix and amend")
+        # Worker fixes → amends → returns the updated commit hash
         updated_result = wait_for_response(worker_id)
         latest_commit = updated_result.commit
         diff_text = git("-C", worker_result.worktreePath, "show", latest_commit)
         verdict = codex_exec_review(diff_text) or reviewer_agent_review(diff_text)
         review_count++
 
-    # B-6. APPROVE → trunk に cherry-pick（feature ブランチ経由）
-    # Worker の Branch Guard により trunk HEAD は動かず、commit は feature ブランチ上にある想定
+    # B-6. APPROVE → cherry-pick to trunk (via a feature branch)
+    # By the Worker's Branch Guard, trunk HEAD does not move and the commit is on the feature branch
     if verdict == "APPROVE":
         TRUNK=$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's|refs/remotes/origin/||' || echo "main")
-        git checkout "$TRUNK"  # safety: 既に trunk なら no-op
-        # feature ブランチの commit が既に trunk にある（Branch Guard 失敗時のフォールバック）か確認
+        git checkout "$TRUNK"  # safety: no-op if already on trunk
+        # Confirm whether the feature branch's commit is already on trunk (fallback when Branch Guard fails)
         if git("merge-base", "--is-ancestor", latest_commit, "HEAD"):
-            pass  # 既に trunk 上 — cherry-pick 不要（再入防止）
+            pass  # already on trunk — no cherry-pick needed (re-entry prevention)
         else:
             git cherry-pick --no-commit {latest_commit}  # feature branch → trunk
-            git commit -m "{task.内容}"
-        # Worker の worktree を remove してから feature ブランチを削除
+            git commit -m "{task.content}"
+        # Remove the Worker's worktree, then delete the feature branch
         if worker_result.worktreePath:
             git worktree remove {worker_result.worktreePath} --force
         if worker_result.branch and worker_result.branch not in ["main", "master"] and worker_result.branch != TRUNK:
             git branch -D {worker_result.branch}
         Plans.md: task.status = "cc:完了 [{hash}]"
-        # auto-checkpoint 記録（冪等性ガード (c)）
-        # Plans.md 書き換え直後に呼ぶ。失敗しても fail-open（|| true）でループを止めない
+        # auto-checkpoint record (idempotency guard (c))
+        # Call right after rewriting Plans.md. Even on failure, fail-open (|| true) so the loop does not stop
         HASH=$(git rev-parse --short HEAD)
         REVIEW_RESULT_PATH=".claude/state/review-results/${task.number}.review-result.json"
         bash "${HARNESS_PLUGIN_ROOT}/scripts/auto-checkpoint.sh" \
             "${task.number}" "${HASH}" "${contract_path}" "${REVIEW_RESULT_PATH}" \
-            || true  # fail-open: harness-mem 未起動環境でも継続
+            || true  # fail-open: continue even in an environment where harness-mem is not running
     else:
-        → ユーザーにエスカレーション
+        → escalate to the user
 
     # B-7. Progress feed
-    print("📊 Progress: Task {completed}/{total} 完了 — {task.内容}")
+    print("📊 Progress: Task {completed}/{total} done — {task.content}")
 ```
 
-### Advisor Protocol（全モード共通）
+### Advisor Protocol (common to all modes)
 
-Advisor は「実装者」でも「レビュー担当」でもない。
-迷った時だけ、実行役が次の一歩を決めるための相談役として入る。
+The Advisor is neither an "implementer" nor a "reviewer."
+It steps in only when in doubt, as an advisor to help the executor decide the next step.
 
-1. Worker は generic な subagent を増やさず、必要時だけ `advisor-request.v1` を返す
-2. Lead が advisor を 1 回だけ呼ぶ
-3. Advisor は `PLAN` / `CORRECTION` / `STOP` のどれかを返す
-4. Lead はその advice を同じ Worker に返して続行させる
-5. Reviewer は最後の成果物だけを見る。advisor の返答に APPROVE / REQUEST_CHANGES を出さない
+1. The Worker does not add generic subagents; it returns an `advisor-request.v1` only when needed
+2. The Lead calls the advisor only once
+3. The Advisor returns one of `PLAN` / `CORRECTION` / `STOP`
+4. The Lead returns that advice to the same Worker and lets it continue
+5. The Reviewer looks only at the final deliverable. Do not issue APPROVE / REQUEST_CHANGES on the advisor's reply
 
-### Solo モードでの Advisor
+### Advisor in Solo Mode
 
-solo 実行では親セッション自身が Lead を兼ねる。
-つまり「自分で実装し、自分で advisor に相談し、最後は独立レビューに回す」形になる。
+In a solo run, the parent session itself doubles as the Lead.
+That is, it becomes "implement yourself, consult the advisor yourself, and finally route to an independent review."
 
-- 相談条件は loop / breezing と同じ
-- 相談 budget も task ごとに最大 3 回で同じ
-- `STOP` はその場で止まり、ユーザー判断へ上げる
-- review artifact の gate は飛ばさない
+- The consultation conditions are the same as loop / breezing
+- The consultation budget is also the same, a max of 3 per task
+- `STOP` stops on the spot and escalates to the user's judgment
+- Do not skip the review artifact gate
 
 ### Sprint Contract
 
-`sprint-contract` は「このタスクを何で合格にするか」を機械でも人でも同じ意味で読める形にする小さな契約ファイルです。
-既定の保存先は `.claude/state/contracts/<task-id>.sprint-contract.json` です。
+A `sprint-contract` is a small contract file that expresses "what makes this task pass" in a form readable with the same meaning by both machine and human.
+The default destination is `.claude/state/contracts/<task-id>.sprint-contract.json`.
 
 ```bash
 node "${HARNESS_PLUGIN_ROOT}/scripts/generate-sprint-contract.js" 32.1.1
 ```
 
-生成物には次を含めます。
+The output includes the following.
 
-- `checks`: DoD を分解した確認項目
-- `non_goals`: 今回やらないこと
-- `runtime_validation`: test, lint, typecheck などの検証コマンド
-- `browser_validation`: browser reviewer が残すべき UI フロー検証項目
-- `browser_mode`: `scripted` または `exploratory`
-- `route`: browser reviewer が `playwright` / `agent-browser` / `chrome-devtools` のどれを使うか
-- `risk_flags`: `needs-spike`, `security-sensitive`, `ux-regression` など
+- `checks`: confirmation items decomposed from the DoD
+- `non_goals`: what is not done this time
+- `runtime_validation`: verification commands like test, lint, typecheck
+- `browser_validation`: UI-flow verification items the browser reviewer should leave
+- `browser_mode`: `scripted` or `exploratory`
+- `route`: which the browser reviewer uses among `playwright` / `agent-browser` / `chrome-devtools`
+- `risk_flags`: `needs-spike`, `security-sensitive`, `ux-regression`, etc.
 - `reviewer_profile`: `static`, `runtime`, `browser`
 
-**Phase C: Post-delegate（統合・報告）**:
-1. 全タスクの commit log を集計
-2. **リッチ完了報告**（「完了報告フォーマット」の Breezing テンプレート）を出力
-3. Plans.md の最終確認（全タスク cc:完了 になっているか）
+**Phase C: Post-delegate (integration / report)**:
+1. Aggregate the commit log of all tasks
+2. Output a **rich completion report** (the Breezing template of "Completion Report Format")
+3. Final check of Plans.md (whether all tasks are cc:完了)
 
-## CI 失敗時の対応
+## Handling CI Failure
 
-CI が失敗した場合:
+When CI fails:
 
-1. ログを確認してエラーを特定
-2. 修正を実施
-3. 同一原因で 3 回失敗したら自動修正ループを停止
-4. 失敗ログ・試みた修正・残る論点をまとめてエスカレーション
+1. Check the log and identify the error
+2. Apply a fix
+3. Stop the auto-fix loop after 3 failures from the same cause
+4. Escalate, summarizing the failure log, attempted fixes, and remaining issues
 
-## 失敗タスクの自動再チケット化
+## Auto Re-ticketing of Failed Tasks
 
-タスク完了後にテスト/CI が失敗した場合、修正タスク案を自動生成し、承認後に Plans.md へ反映する:
+When tests/CI fail after task completion, auto-generate a fix-task proposal and, after approval, reflect it into Plans.md:
 
-### トリガー条件
+### Trigger Conditions
 
-| 条件 | アクション |
+| Condition | Action |
 |------|----------|
-| `cc:完了` 後にテスト失敗 | 修正タスク案を state に保存し、承認を待つ |
-| CI 失敗（3回未満） | 修正を実施し、失敗カウントをインクリメント |
-| CI 失敗（3回目） | 修正タスク案を提示 + エスカレーション |
+| Test failure after `cc:完了` | save a fix-task proposal to state and wait for approval |
+| CI failure (< 3 times) | apply a fix and increment the failure count |
+| CI failure (3rd time) | present a fix-task proposal + escalate |
 
-### 修正タスクの自動生成
+### Auto-generating the Fix Task
 
-1. 失敗原因を分類（syntax_error / import_error / type_error / assertion_error / timeout / runtime_error）
-2. `.claude/state/pending-fix-proposals.jsonl` に修正タスク案を保存:
-   - 番号: 元タスク番号 + `.fix` サフィックス（例: `26.1.fix`）
-   - 内容: `fix: [元タスク名] - [失敗原因カテゴリ]`
-   - DoD: テスト/CI が通ること
-   - Depends: 元タスク番号
-3. ユーザーが `approve fix <task_id>` を送ると Plans.md に `cc:TODO` で追加
-4. `reject fix <task_id>` で提案を破棄。pending が1件だけのときは `yes` / `no` でも応答可能
+1. Classify the failure cause (syntax_error / import_error / type_error / assertion_error / timeout / runtime_error)
+2. Save the fix-task proposal to `.claude/state/pending-fix-proposals.jsonl`:
+   - Number: the original task number + a `.fix` suffix (e.g. `26.1.fix`)
+   - Content: `fix: [original task name] - [failure cause category]`
+   - DoD: tests/CI pass
+   - Depends: the original task number
+3. When the user sends `approve fix <task_id>`, add it to Plans.md as `cc:TODO`
+4. Discard the proposal with `reject fix <task_id>`. When there is only one pending, `yes` / `no` can also respond
 
-## レビューループ
+## Review Loop
 
-実装完了後（ステップ 5 の後）に自動実行される品質検証ステージ。
-**全モード共通**（Solo / Parallel / Breezing）で統一的に適用される。
-Parallel モードでは各 Worker が step 10（外部レビュー受付）として同じループを実行する。
+A quality verification stage run automatically after implementation completes (after step 5).
+It applies uniformly **across all modes** (Solo / Parallel / Breezing).
+In Parallel mode, each Worker runs the same loop as step 10 (accepting an external review).
 
-### レビュー実行の優先順位
+### Review Execution Priority
 
 ```
-1. Codex exec（優先）
-   ↓ codex コマンドが存在しない or タイムアウト（120s）
-2. 内部 Reviewer agent（フォールバック）
+1. Codex exec (preferred)
+   ↓ the codex command does not exist or times out (120s)
+2. Internal Reviewer agent (fallback)
 ```
 
-### APPROVE / REQUEST_CHANGES の判定基準
+### APPROVE / REQUEST_CHANGES Criteria
 
-レビュアーには以下の閾値基準を渡し、**この基準のみ**で verdict を判定させる。
-基準外の改善提案は `recommendations` として返すが、verdict には影響しない。
+Give the reviewer the following threshold criteria and have it decide the verdict by **these criteria only**.
+Improvement suggestions outside the criteria are returned as `recommendations` but do not affect the verdict.
 
-| 重要度 | 定義 | verdict への影響 |
+| Severity | Definition | Effect on verdict |
 |--------|------|-----------------|
-| **critical** | セキュリティ脆弱性、データ損失リスク、本番障害の可能性 | 1 件でも → REQUEST_CHANGES |
-| **major** | 既存機能の破壊、仕様との明確な矛盾、テスト不通過 | 1 件でも → REQUEST_CHANGES |
-| **minor** | 命名改善、コメント不足、スタイル不統一 | verdict に影響しない |
-| **recommendation** | ベストプラクティス提案、将来の改善案 | verdict に影響しない |
+| **critical** | security vulnerability, data-loss risk, possibility of a production outage | even one → REQUEST_CHANGES |
+| **major** | breakage of existing functionality, clear contradiction with the spec, test not passing | even one → REQUEST_CHANGES |
+| **minor** | naming improvement, missing comment, style inconsistency | does not affect the verdict |
+| **recommendation** | best-practice suggestion, future improvement idea | does not affect the verdict |
 
-> **重要**: minor / recommendation のみの場合は **必ず APPROVE** を返すこと。
-> 「あったほうが良い改善」は REQUEST_CHANGES の理由にならない。
+> **Important**: when there are only minor / recommendation, **always return APPROVE**.
+> A "nice-to-have improvement" is not a reason for REQUEST_CHANGES.
 
-### Codex exec レビュー（公式プラグイン経由）
+### Codex exec Review (via the official plugin)
 
-タスク開始時の HEAD を `BASE_REF` として保持し、その ref との差分をレビュー対象にする。
-公式プラグイン `codex-plugin-cc` の companion review を使用する。
+Keep the HEAD at task start as `BASE_REF` and make the diff against that ref the review target.
+Use the companion review of the official plugin `codex-plugin-cc`.
 
 ```bash
-# タスク開始時に base ref を記録（Step 2 の cc:WIP 更新前に実行）
+# Record the base ref at task start (run before the Step 2 cc:WIP update)
 BASE_REF=$(git rev-parse HEAD)
 
-# ... 実装完了後 ...
+# ... after implementation completes ...
 
-# 公式プラグインの構造化レビューを実行
+# Run the official plugin's structured review
 bash "${HARNESS_PLUGIN_ROOT}/scripts/codex-companion.sh" review --base "${BASE_REF}"
 REVIEW_EXIT=$?
 ```
 
-**verdict マッピング**（公式プラグイン → Harness 形式）:
+**verdict mapping** (official plugin → Harness form):
 
-公式プラグインは `review-output.schema.json` 準拠の構造化出力を返す。
-Harness の verdict 形式への変換ルール:
+The official plugin returns structured output conforming to `review-output.schema.json`.
+Conversion rules to the Harness verdict form:
 
-| 公式 plugin | Harness | verdict 影響 |
+| Official plugin | Harness | verdict effect |
 |---|---|---|
 | `approve` | `APPROVE` | - |
 | `needs-attention` | `REQUEST_CHANGES` | - |
-| `findings[].severity: critical` | `critical_issues[]` | 1件でも → REQUEST_CHANGES |
-| `findings[].severity: high` | `major_issues[]` | 1件でも → REQUEST_CHANGES |
-| `findings[].severity: medium/low` | `recommendations[]` | verdict に影響しない |
+| `findings[].severity: critical` | `critical_issues[]` | even one → REQUEST_CHANGES |
+| `findings[].severity: high` | `major_issues[]` | even one → REQUEST_CHANGES |
+| `findings[].severity: medium/low` | `recommendations[]` | does not affect the verdict |
 
-AI Residuals スキャンは引き続き `bash "${HARNESS_PLUGIN_ROOT}/scripts/review-ai-residuals.sh"` で実行し、
-companion review の結果と合わせて最終 verdict を判定する。
+The AI Residuals scan continues to run with `bash "${HARNESS_PLUGIN_ROOT}/scripts/review-ai-residuals.sh"`,
+and the final verdict is decided together with the companion review result.
 
 ```bash
-# AI Residuals スキャン（companion review と並行実行可能）
+# AI Residuals scan (can run in parallel with the companion review)
 AI_RESIDUALS_JSON="$(bash "${HARNESS_PLUGIN_ROOT}/scripts/review-ai-residuals.sh" --base-ref "${BASE_REF}" --include-untracked 2>/dev/null || echo '{"tool":"review-ai-residuals","scan_mode":"diff","base_ref":null,"include_untracked":true,"files_scanned":[],"untracked_files_scanned":[],"summary":{"verdict":"APPROVE","major":0,"minor":0,"recommendation":0,"total":0},"observations":[]}')"
 ```
 
-### 内部 Reviewer agent フォールバック
+### Internal Reviewer agent Fallback
 
-Codex exec が使えない場合（`command -v codex` が失敗、または exit code ≠ 0）:
+When Codex exec is unavailable (`command -v codex` fails, or exit code ≠ 0):
 
 ```
 Agent tool: subagent_type="reviewer"
-prompt: "以下の変更をレビューしてください。判定基準: critical/major → REQUEST_CHANGES、minor/recommendation のみ → APPROVE。diff: {git diff ${BASE_REF}}"
+prompt: "Review the following changes. Criteria: critical/major → REQUEST_CHANGES, only minor/recommendation → APPROVE. diff: {git diff ${BASE_REF}}"
 ```
 
-Reviewer agent は Read-only（Write/Edit/Bash 無効）で安全にレビューを実行する。
+The Reviewer agent runs the review safely as Read-only (Write/Edit/Bash disabled).
 
-### 修正ループ（REQUEST_CHANGES 時）
+### Fix Loop (on REQUEST_CHANGES)
 
 ```
 review_count = 0
-# sprint-contract が存在するときのみ max_iterations を読む。存在しない場合は 3（後方互換）
-contract_path = get_sprint_contract_path()  # 例: .claude/state/contracts/<task-id>.sprint-contract.json
+# Read max_iterations only when the sprint-contract exists. Otherwise 3 (backward compat)
+contract_path = get_sprint_contract_path()  # e.g. .claude/state/contracts/<task-id>.sprint-contract.json
 MAX_REVIEWS = read_contract(contract_path, ".review.max_iterations") or 3
 
 while verdict == "REQUEST_CHANGES" and review_count < MAX_REVIEWS:
-    1. レビュー指摘を解析（critical / major のみ対象）
-    2. 各指摘に対して修正を実装
-    3. 再度レビューを実行（同じ判定基準・同じ優先順位）
+    1. Analyze the review findings (critical / major only)
+    2. Implement a fix for each finding
+    3. Run the review again (same criteria, same priority)
     review_count++
 
 if review_count >= MAX_REVIEWS and verdict != "APPROVE":
-    → ユーザーにエスカレーション
-    → 「MAX_REVIEWS 回修正しましたが以下の critical/major 指摘が残っています」+ 指摘一覧を表示
-    → ユーザー判断を待つ（続行 / 中断）
+    → escalate to the user
+    → show "I fixed it MAX_REVIEWS times but the following critical/major findings remain" + the finding list
+    → wait for the user's judgment (continue / abort)
 ```
 
-### Breezing モードでの適用
+### Application in Breezing Mode
 
-Breezing モードでは **Lead** がレビューループを実行する（上記 Phase B 参照）:
+In Breezing mode, the **Lead** runs the review loop (see Phase B above):
 
-1. Worker が worktree 内で実装・commit → Lead に結果返却
-2. Lead が Codex exec でレビュー（優先）/ Reviewer agent（フォールバック）
-3. REQUEST_CHANGES → Lead が SendMessage で Worker に修正指示 → Worker が amend
-4. 修正後、再レビュー（`MAX_REVIEWS = read_contract(contract_path, ".review.max_iterations") or 3` 回まで）
-5. APPROVE → Lead が trunk（デフォルトブランチ）に cherry-pick → Plans.md を `cc:完了 [{hash}]` に更新
+1. The Worker implements and commits inside the worktree → returns the result to the Lead
+2. The Lead reviews via Codex exec (preferred) / Reviewer agent (fallback)
+3. REQUEST_CHANGES → the Lead instructs the Worker to fix via SendMessage → the Worker amends
+4. After the fix, re-review (up to `MAX_REVIEWS = read_contract(contract_path, ".review.max_iterations") or 3` times)
+5. APPROVE → the Lead cherry-picks to trunk (the default branch) → updates Plans.md to `cc:完了 [{hash}]`
 
-## 完了報告フォーマット
+## Completion Report Format
 
-タスク完了時（`cc:完了` + commit 後）に自動出力される視覚的サマリ。
-非専門家にも変更内容と影響が伝わることを目的とする。
+A visual summary output automatically on task completion (after `cc:完了` + commit).
+Its goal is to convey the change and its impact even to a non-expert.
 
-### テンプレート
+### Template
 
 ```
 ┌─────────────────────────────────────────────┐
-│  ✓ Task {N} 完了: {タスク名}                    │
+│  ✓ Task {N} done: {task name}                  │
 ├─────────────────────────────────────────────┤
 │                                              │
-│  ■ 何をしたか                                 │
-│    • {変更内容 1}                              │
-│    • {変更内容 2}                              │
+│  ■ What was done                              │
+│    • {change 1}                               │
+│    • {change 2}                               │
 │                                              │
-│  ■ 何が変わるか                                │
-│    Before: {旧動作}                            │
-│    After:  {新動作}                            │
+│  ■ What changes                               │
+│    Before: {old behavior}                      │
+│    After:  {new behavior}                      │
 │                                              │
-│  ■ 変更ファイル ({N} files)                    │
-│    {ファイルパス 1}                             │
-│    {ファイルパス 2}                             │
+│  ■ Changed files ({N} files)                  │
+│    {file path 1}                               │
+│    {file path 2}                               │
 │                                              │
-│  ■ 残りの課題                                  │
-│    • Task {X} ({status}): {内容}  ← Plans.md  │
-│    • Task {Y} ({status}): {内容}  ← Plans.md  │
-│    （Plans.md に {M} 件の未完了タスクあり）       │
+│  ■ Remaining issues                            │
+│    • Task {X} ({status}): {content}  ← Plans.md │
+│    • Task {Y} ({status}): {content}  ← Plans.md │
+│    ({M} incomplete tasks in Plans.md)          │
 │                                              │
 │  commit: {hash} | review: {APPROVE}           │
 └─────────────────────────────────────────────┘
 ```
 
-### 生成ルール
+### Generation Rules
 
-1. **何をしたか**: `git diff --stat HEAD~1` と commit message から自動抽出。技術用語は最小限にし、動詞で始める
-2. **何が変わるか**: タスクの「内容」と「DoD」から Before/After を推論。ユーザー体験の変化を重視
-3. **変更ファイル**: `git diff --name-only HEAD~1` から取得。5 ファイル超は省略して件数表示
-4. **残りの課題**: Plans.md の `cc:TODO` / `cc:WIP` タスクを一覧表示。Plans.md に記載済みかどうかを明示
-5. **review**: レビュー結果（APPROVE / REQUEST_CHANGES → APPROVE）を表示
+1. **What was done**: auto-extract from `git diff --stat HEAD~1` and the commit message. Minimize jargon and start with a verb
+2. **What changes**: infer Before/After from the task's "Content" and "DoD". Emphasize the change in user experience
+3. **Changed files**: get from `git diff --name-only HEAD~1`. Over 5 files, omit and show the count
+4. **Remaining issues**: list the `cc:TODO` / `cc:WIP` tasks in Plans.md. Make explicit whether they are recorded in Plans.md
+5. **review**: show the review result (APPROVE / REQUEST_CHANGES → APPROVE)
 
-### Parallel モードでの報告
+### Reporting in Parallel Mode
 
-- **1 タスク**（`--parallel` 強制時）: Solo テンプレートを使用
-- **複数タスク**: Breezing 集約テンプレートを使用（下記参照）
+- **1 task** (when `--parallel` forced): use the Solo template
+- **Multiple tasks**: use the Breezing aggregate template (see below)
 
-### Breezing モードでの報告
+### Reporting in Breezing Mode
 
-全タスク完了後にまとめて出力。各タスクは簡略版（何をしたか + commit hash のみ）で一覧し、
-最後に全体サマリ（合計変更ファイル数 + 残り課題）を出力する:
+Output all together after all tasks complete. List each task in a brief form (what was done + commit hash only),
+and finally output an overall summary (total changed files + remaining issues):
 
 ```
 ┌─────────────────────────────────────────────┐
-│  ✓ Breezing 完了: {N}/{M} タスク             │
+│  ✓ Breezing done: {N}/{M} tasks              │
 ├─────────────────────────────────────────────┤
 │                                              │
-│  1. ✓ {タスク名 1}            [{hash1}]      │
-│  2. ✓ {タスク名 2}            [{hash2}]      │
-│  3. ✓ {タスク名 3}            [{hash3}]      │
+│  1. ✓ {task name 1}           [{hash1}]      │
+│  2. ✓ {task name 2}           [{hash2}]      │
+│  3. ✓ {task name 3}           [{hash3}]      │
 │                                              │
-│  ■ 全体の変更                                 │
+│  ■ Overall changes                            │
 │    {N} files changed, {A} insertions(+),     │
 │    {D} deletions(-)                          │
 │                                              │
-│  ■ 残りの課題                                  │
-│    Plans.md に {K} 件の未完了タスクあり         │
-│    • Task {X}: {内容}                         │
+│  ■ Remaining issues                            │
+│    {K} incomplete tasks in Plans.md            │
+│    • Task {X}: {content}                       │
 │                                              │
 └─────────────────────────────────────────────┘
 ```
 
-## 関連スキル
+## Related Skills
 
-- `harness-plan` — 実行するタスクを計画する
-- `harness-sync` — 実装と Plans.md を同期する
-- `harness-review` — 実装のレビュー
-- `harness-release` — バージョンバンプ・リリース
+- `harness-plan` — plan the tasks to run
+- `harness-sync` — sync implementation and Plans.md
+- `harness-review` — review the implementation
+- `harness-release` — version bump / release
