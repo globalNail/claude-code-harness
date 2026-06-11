@@ -2,7 +2,7 @@
 name: harness-release
 description: "Generic release automation for projects using Keep a Changelog + GitHub. Single confirmation gate then end-to-end automation: bump detection, CHANGELOG promotion, PR/main merge, tag, GitHub Release. Trigger: release, version bump, publish. Do NOT load for: implementation, review, planning, setup."
 description-en: "Generic release automation for projects using Keep a Changelog + GitHub. Single confirmation gate then end-to-end automation: bump detection, CHANGELOG promotion, PR/main merge, tag, GitHub Release. Trigger: release, version bump, publish. Do NOT load for: implementation, review, planning, setup."
-description-ja: "汎用リリース自動化スキル。Keep a Changelog と GitHub を使うあらゆるプロジェクトで動作。単一確認ゲートで bump 判定・CHANGELOG 昇格・PR/main 反映・タグ・GitHub Release まで全自動実行する。リリース、バージョンバンプ、タグ作成、公開で起動。実装・コードレビュー・プランニング・セットアップには使わない。"
+description-ja: "Generic release-automation skill. Works on any project using Keep a Changelog and GitHub. With a single confirmation gate, it runs bump detection, CHANGELOG promotion, PR/main merge, tag, and GitHub Release fully automatically. Triggered by release, version bump, tag creation, publish. Do not use for implementation, code review, planning, or setup."
 kind: workflow
 purpose: "Release projects through changelog, version, PR/main merge, tag, and GitHub Release gates"
 trigger: "release, version bump, publish"
@@ -18,88 +18,88 @@ effort: high
 user-invocable: true
 ---
 
-# Harness Release (汎用)
+# Harness Release (generic)
 
-Keep a Changelog + GitHub を使う**あらゆるプロジェクト向け**の汎用リリース自動化スキル。
+A generic release-automation skill **for any project** using Keep a Changelog + GitHub.
 
-**設計原則**: 単一確認ゲート。ユーザーは 1 回だけ全体計画を見て承認する。承認後はファイル書き換え → commit → branch push → PR 作成/更新 → default branch へ merge → default branch 上で tag → GitHub Release までを中断なく実行する。
+**Design principle**: a single confirmation gate. The user reviews and approves the whole plan only once. After approval, it runs file rewrite → commit → branch push → PR create/update → merge into the default branch → tag on the default branch → GitHub Release without interruption.
 
-**Release complete の定義**: release は「tag と GitHub Release を作った」だけでは完了ではない。対象 work と release bump が default branch（通常 `main`）に merge 済みで、release tag が default branch 到達可能 commit を指し、GitHub Release がその tag を公開している状態を完了とする。
+**Definition of release complete**: a release is not complete just because "a tag and a GitHub Release were created." Completion is the state where the target work and the release bump are merged into the default branch (usually `main`), the release tag points to a commit reachable from the default branch, and the GitHub Release publishes that tag.
 
-> **Literal invocation note**: この skill の入口は `harness-release`, `/release`, `/release patch`, `/release --dry-run` のような literal command をそのまま使う。
+> **Literal invocation note**: the entry point of this skill uses literal commands as-is, like `harness-release`, `/release`, `/release patch`, `/release --dry-run`.
 
 ## Bare invocation contract
 
 if $ARGUMENTS == "":
-  → 「今までの作業をコミットし、PR/main 反映まで完了してリリースしたい」と解釈し、Review Gate 検出を実行する
-  → 対象 work が 1 つに確定できる場合だけ Step 0 (Review Gate) へ自動進行する
-  → 対象が不明または review state が無い場合は AskUserQuestion で選択肢を出してから進める
+  → interpret it as "commit the work so far, complete the PR/main merge, and release" and run Review Gate detection
+  → auto-proceed to Step 0 (Review Gate) only when the target work can be resolved to exactly one
+  → when the target is unknown or there is no review state, present options with AskUserQuestion before proceeding
 
-引数なし呼び出し時の最初の応答で必ず次の literal marker を出力する:
+In the first response of a no-argument call, always output the following literal marker:
 
 `RELEASE_AUTOSTART: target=<work-summary>, base_ref=<ref>, mode=<patch|minor|major|auto>`
 
-「タスクが不明確」「指示を待ちます」「タスクがありません」「追加の指示をお待ちします」は禁止行動。
+"the task is unclear", "I will wait for instructions", "there is no task", "I await further instructions" are prohibited behaviors.
 
-<!-- 上記ブロックは AUTO-START CONTRACT。skill-editing.md「最冒頭 3 行以内」ルール準拠。patterns.md P27 解法 3 点セット (機械可読条件 + 禁止行動 literal + AUTOSTART marker) -->
+<!-- The block above is the AUTO-START CONTRACT. Compliant with the "within the first 3 lines" rule of skill-editing.md. patterns.md P27 solution 3-set (machine-readable condition + forbidden-behavior literal + AUTOSTART marker) -->
 
-### Output Contract (P35: 「止まったように見える」UX 対策)
+### Output Contract (P35: countermeasure for the "looks stalled" UX)
 
-skill 結論時の output の **最後の 1 行**は必ず次の literal を含める:
+The **last line** of the output at the skill's conclusion must always include this literal:
 
-`↑この結果は Claude が要約します。Enter キーで次へ進むか、新規 prompt で別の指示を出してください。`
+`↑ Claude will summarize this result. Press Enter to continue, or enter a new prompt to give a different instruction.`
 
-これは `<local-command-stdout>` 経由で text response として表示されると user が「止まった」と感じる UX 問題への明示的な instruction (patterns.md P35)。
+This is an explicit instruction for the UX problem where the user feels "stalled" when text displayed via `<local-command-stdout>` is shown as a text response (patterns.md P35).
 
-`harness-release` / `/release` だけが入力された場合、これは
-**「今までの作業をコミットし、PR/main 反映まで完了してリリースしたい」** という意味として扱う。
-旧表現の **「今までの作業をコミットしてリリースしたい」** も同じ意図だが、完了条件には PR/main 反映を必ず含める。
-「タスクがありません」「指示を待ちます」で止まってはいけない。
+When only `harness-release` / `/release` is entered, this is treated as meaning
+**"commit the work so far, complete the PR/main merge, and release"**.
+The old phrasing **"commit the work so far and release"** has the same intent, but the completion condition always includes the PR/main merge.
+Do not stop with "there is no task" or "I will wait for instructions."
 
-bare release では、通常の release preflight の前に **Review Gate** と **Work Commit Gate** を実行する。
+In a bare release, run the **Review Gate** and the **Work Commit Gate** before the usual release preflight.
 
-1. `git status --porcelain` と `git log @{upstream}..HEAD` / `main..HEAD` を確認し、「今までの作業」の対象を特定する
-2. `.claude/state/review-result.json` と `.claude/state/review-approved.json` を確認し、対象 work に `APPROVE` 済み review があるか確認する
-3. APPROVE 済み review が無い場合は `AskUserQuestion` で確認する
-4. ユーザーが「レビューから開始」を選んだら、`harness-review` を起動し、`APPROVE` になるまで release へ進まない
-5. `harness-review` が `REQUEST_CHANGES` を返した場合は release を保留し、`harness-work` で修正してから `harness-review` を再実行する。これを `APPROVE` までループする
-6. `harness-review` が `APPROVE` を返した後、working tree の作業 commit を作る
-7. working tree clean になってから通常の release preflight / confirmation gate / PR merge / tag / GitHub Release へ進む
+1. Confirm `git status --porcelain` and `git log @{upstream}..HEAD` / `main..HEAD` to identify the "work so far" target
+2. Check `.claude/state/review-result.json` and `.claude/state/review-approved.json` to confirm whether the target work has an `APPROVE`d review
+3. If there is no `APPROVE`d review, confirm with `AskUserQuestion`
+4. If the user chooses "start from review," launch `harness-review` and do not proceed to release until it is `APPROVE`
+5. If `harness-review` returns `REQUEST_CHANGES`, hold the release, fix with `harness-work`, then re-run `harness-review`. Loop this until `APPROVE`
+6. After `harness-review` returns `APPROVE`, create the working-tree work commit
+7. Only after the working tree is clean, proceed to the usual release preflight / confirmation gate / PR merge / tag / GitHub Release
 
 ### Review Gate AskUserQuestion
 
-`harness-release` 実行時に review approval が確認できない場合は、推測で release しない。
-次の Ask を出す。
+When review approval cannot be confirmed at `harness-release` time, do not release by guessing.
+Present the following Ask.
 
 ```text
-question: "harness-release は今までの作業をコミットしてリリースしますが、この作業の APPROVE review が見つかりません。どう進めますか？"
+question: "harness-release will commit the work so far and release, but no APPROVE review was found for this work. How do you want to proceed?"
 options:
-  - label: "レビューから開始 (Recommended)"
-    description: "harness-review を実行し、APPROVE になった場合だけ commit/release へ進みます。"
+  - label: "Start from review (Recommended)"
+    description: "Run harness-review and proceed to commit/release only if it becomes APPROVE."
   - label: "release dry-run"
-    description: "ファイルを書き換えず、release 計画と不足 gate だけ確認します。"
-  - label: "中止"
-    description: "review も release も行わず止めます。"
+    description: "Do not rewrite files; only check the release plan and missing gates."
+  - label: "Abort"
+    description: "Stop without doing review or release."
 ```
 
-ユーザーが「レビューから開始」を選んだ場合は、同じセッション内で `harness-review` から始める。
-`harness-review` の対象決定は `harness-review` 側の bare review contract に従う。
-review が `APPROVE` なら、そのまま `harness-release` の Work Commit Gate へ戻る。
-review が `REQUEST_CHANGES` なら release は保留し、`harness-work` で修正してから `harness-review` を再実行する。
-この修正後再レビュー loop は `APPROVE` まで継続する。
+If the user chooses "Start from review," begin from `harness-review` within the same session.
+The target decision of `harness-review` follows the bare review contract on the `harness-review` side.
+If the review is `APPROVE`, return to the Work Commit Gate of `harness-release`.
+If the review is `REQUEST_CHANGES`, hold the release, fix with `harness-work`, then re-run `harness-review`.
+This fix-then-re-review loop continues until `APPROVE`.
 
-ユーザーに戻してよいのは次の場合だけ。
+You may return to the user only in the following cases.
 
-1. 修正に仕様正本 / Plans.md / API / permission / migration / billing などの意思決定が必要で、`AskUserQuestion` が必要
-2. 修正方針が複数あり、どれを採るかでユーザー価値や互換性が変わる
-3. ユーザーが Ask で `release dry-run` または `中止` を選んだ
+1. The fix needs a decision involving the spec of record / Plans.md / API / permission / migration / billing, etc., requiring `AskUserQuestion`
+2. There are multiple fix directions, and which one is chosen changes user value or compatibility
+3. The user chose `release dry-run` or `Abort` in the Ask
 
-`REQUEST_CHANGES` 単体を最終停止理由にしてはいけない。
+Do not make `REQUEST_CHANGES` alone a final stop reason.
 
 ### Work Commit Gate
 
-bare release で working tree に未コミット変更がある場合、release version bump commit とは別に、
-review 済み work commit を先に作る。
+In a bare release, when the working tree has uncommitted changes, create the reviewed work commit first,
+separately from the release version-bump commit.
 
 ```bash
 git status --short
@@ -108,127 +108,127 @@ git add <reviewed files>
 git commit -m "<type>: <summary>"
 ```
 
-commit message は review summary / Plans.md task / branch name から短く生成する。
-判断できない場合は `AskUserQuestion` で 2〜3 個の commit message 候補を出す。
-work commit 作成後に `.claude/state/review-result.json` の `commit_hash` を確認または更新し、
-release preflight へ進む。
+Generate the commit message briefly from the review summary / Plans.md task / branch name.
+When you cannot decide, present 2-3 commit-message candidates with `AskUserQuestion`.
+After creating the work commit, confirm or update the `commit_hash` in `.claude/state/review-result.json`,
+then proceed to the release preflight.
 
-通常の release preflight に入った後は、これまで通り working tree dirty を fail とする。
-dirty tree のまま version bump / tag / GitHub Release に進まない。
+After entering the usual release preflight, fail on a dirty working tree as before.
+Do not proceed to version bump / tag / GitHub Release with a dirty tree.
 
 ## Quick Reference
 
 ```bash
-/release              # 今までの作業を review gate → commit → PR/main merge → release する
-/release patch        # bump を patch に明示指定
-/release minor        # bump を minor に明示指定
-/release major        # bump を major に明示指定
-/release --dry-run    # 計画の表示のみ、実行しない
+/release              # review gate → commit → PR/main merge → release the work so far
+/release patch        # explicitly specify the bump as patch
+/release minor        # explicitly specify the bump as minor
+/release major        # explicitly specify the bump as major
+/release --dry-run    # only show the plan, do not execute
 ```
 
-## 前提条件
+## Prerequisites
 
-このスキルが動くプロジェクトは以下を満たす必要があります:
+A project where this skill works must satisfy:
 
-1. `CHANGELOG.md` が [Keep a Changelog](https://keepachangelog.com/) 形式
-2. `[Unreleased]` セクションが存在する
-3. 以下のいずれかの version file を持つ:
-   - `VERSION` (単独ファイル)
+1. `CHANGELOG.md` is in [Keep a Changelog](https://keepachangelog.com/) format
+2. An `[Unreleased]` section exists
+3. It has one of the following version files:
+   - `VERSION` (standalone file)
    - `package.json` (npm)
-   - `pyproject.toml` (Python, `[project]` または `[tool.poetry]`)
+   - `pyproject.toml` (Python, `[project]` or `[tool.poetry]`)
    - `Cargo.toml` (Rust, `[package]`)
-4. `gh` CLI がインストール済みで、認証済み
-5. git リモート `origin` が GitHub を指す
-6. Claude Code plugin project の場合は、`claude` CLI が `plugin tag` をサポートしている
+4. The `gh` CLI is installed and authenticated
+5. The git remote `origin` points to GitHub
+6. For a Claude Code plugin project, the `claude` CLI supports `plugin tag`
 
-これらが満たされない場合、Preflight で detect して abort します。
+If these are not satisfied, the Preflight detects it and aborts.
 
-`prUrlTemplate` による multi-host review URL は将来候補として認識するが、
-このスキルの release automation は今も `gh` CLI と GitHub remote を primary path とする。
-owner / branch / release asset / CI metadata の自動取得は host ごとの差が大きいため、Phase 56.2.3 では docs-only に留める。
+A multi-host review URL via `prUrlTemplate` is recognized as a future candidate, but
+this skill's release automation still uses the `gh` CLI and the GitHub remote as the primary path.
+Since auto-fetching owner / branch / release asset / CI metadata varies greatly per host, Phase 56.2.3 keeps it docs-only.
 
-## 単一ゲートフロー
+## Single-Gate Flow
 
 ```
-[Bare release only: 作業 review/commit 前段]
+[Bare release only: pre-stage for work review/commit]
   ↓
-  0. Review Gate (未レビューなら AskUserQuestion → harness-review)
-  0.5 Work Commit Gate (review APPROVE 済み work を release bump と分けて commit)
+  0. Review Gate (if unreviewed, AskUserQuestion → harness-review)
+  0.5 Work Commit Gate (commit the APPROVE'd work separately from the release bump)
   ↓
-[Pre-Gate: 情報収集のみ、ファイル未変更]
+[Pre-Gate: information gathering only, no files changed]
   ↓
-  1. Preflight (working tree clean / CHANGELOG / gh 等の確認)
-  2. Version file 自動検出
-  3. 現在バージョンの読み取り
-  4. Claude plugin tag preflight (plugin project の場合のみ)
-  5. [Unreleased] 内容の解析 → bump level 推定
-  6. 新バージョン算出
-  7. CHANGELOG 差分ドラフト作成 (メモリ上)
-  8. GitHub Release notes ドラフト作成 (メモリ上)
+  1. Preflight (confirm working tree clean / CHANGELOG / gh, etc.)
+  2. Auto-detect the version file
+  3. Read the current version
+  4. Claude plugin tag preflight (only for a plugin project)
+  5. Parse the [Unreleased] content → estimate the bump level
+  6. Compute the new version
+  7. Create the CHANGELOG diff draft (in memory)
+  8. Create the GitHub Release notes draft (in memory)
 
-★━━━━━━ 単一確認ゲート ━━━━━━★
-  ユーザーに全計画を 1 回だけ提示:
-    - 検出された version file
-    - 現バージョン → 新バージョン
-    - bump 判定理由 ("[Unreleased] に ### Added があるため minor" 等)
-    - CHANGELOG 変更プレビュー
-    - GitHub Release notes ドラフト
-    - コミット対象ファイル一覧
-    - 最終アクション (branch push + PR merge + tag + release publish)
+★━━━━━━ Single Confirmation Gate ━━━━━━★
+  Present the whole plan to the user only once:
+    - the detected version file
+    - current version → new version
+    - bump reason ("minor because [Unreleased] has ### Added", etc.)
+    - CHANGELOG change preview
+    - GitHub Release notes draft
+    - list of files to commit
+    - final actions (branch push + PR merge + tag + release publish)
 
-  ユーザー応答:
-    "yes"        → Post-Gate へ進む
-    "<修正指示>"  → 指示に応じて draft を再生成、再確認
-    "cancel/no"  → 何もせず終了
+  User response:
+    "yes"        → proceed to Post-Gate
+    "<fix instruction>"  → regenerate the draft per the instruction, re-confirm
+    "cancel/no"  → exit without doing anything
 ★━━━━━━━━━━━━━━━━━━━━━━━★
   ↓
-[Post-Gate: 承認後、中断なし]
+[Post-Gate: after approval, no interruption]
 
-  9. Version file 書き換え
-  10. CHANGELOG.md 書き換え ([Unreleased] → [X.Y.Z] 昇格 + compare link)
+  9. Rewrite the version file
+  10. Rewrite CHANGELOG.md (promote [Unreleased] → [X.Y.Z] + compare link)
   11. git add + commit
-  12. release branch push
-  13. PR 作成/更新
-  14. default branch へ merge
-  15. default branch を fetch/checkout し、release commit が到達可能であることを確認
-  16. Claude plugin tag validation + tag (plugin project の場合のみ)
-  17. GitHub Release 用 semver tag (必要な project のみ)
+  12. push the release branch
+  13. create/update the PR
+  14. merge into the default branch
+  15. fetch/checkout the default branch and confirm the release commit is reachable
+  16. Claude plugin tag validation + tag (only for a plugin project)
+  17. semver tag for the GitHub Release (only for projects that need it)
   18. git push origin <default-branch> --tags
   19. gh release create vX.Y.Z
-  20. 完了報告
+  20. completion report
 ```
 
-## Pre-Gate 詳細
+## Pre-Gate Details
 
 ### 1. Preflight
 
 ```bash
-# 必須ツール
-command -v gh >/dev/null || { echo "gh CLI がありません"; exit 1; }
-command -v python3 >/dev/null || { echo "python3 が必要です"; exit 1; }
+# Required tools
+command -v gh >/dev/null || { echo "gh CLI is missing"; exit 1; }
+command -v python3 >/dev/null || { echo "python3 is required"; exit 1; }
 
 # working tree
 if [ -n "$(git status --porcelain)" ]; then
-  echo "working tree に未コミット変更があります"; exit 1;
+  echo "the working tree has uncommitted changes"; exit 1;
 fi
 
 # CHANGELOG
-[ -f CHANGELOG.md ] || { echo "CHANGELOG.md がありません"; exit 1; }
-grep -q "^## \[Unreleased\]" CHANGELOG.md || { echo "[Unreleased] セクションがありません"; exit 1; }
+[ -f CHANGELOG.md ] || { echo "CHANGELOG.md is missing"; exit 1; }
+grep -q "^## \[Unreleased\]" CHANGELOG.md || { echo "no [Unreleased] section"; exit 1; }
 
 # plugin/mirror projects
 scripts/release-preflight.sh
 ```
 
-この working tree clean check は通常 release preflight の gate である。
-bare release で「今までの作業」を commit したい場合は、この check の前に Review Gate と Work Commit Gate を完了させる。
-未レビューの dirty tree をこの check だけで abort して終わらせてはいけない。
+This working-tree-clean check is the usual release preflight gate.
+When you want to commit the "work so far" in a bare release, complete the Review Gate and Work Commit Gate before this check.
+Do not abort and finish on an unreviewed dirty tree with this check alone.
 
-`scripts/release-preflight.sh` は tag 作成前に `opencode/`, `skills-codex/`, `codex/.codex/skills/` の mirror drift も検出する。`node scripts/build-opencode.js` が差分を生成した場合は release を止め、その差分を commit してから tag に進む。
+`scripts/release-preflight.sh` also detects mirror drift in `opencode/`, `skills-codex/`, `codex/.codex/skills/` before tag creation. If `node scripts/build-opencode.js` produces a diff, stop the release, commit that diff, then proceed to the tag.
 
-### 2. Version File 自動検出
+### 2. Auto-detect the Version File
 
-以下を優先順で探索。最初に見つかったものを正本とする:
+Search in priority order. Treat the first one found as authoritative:
 
 ```python
 # Python snippet to run inline
@@ -257,19 +257,19 @@ def detect_version_file():
     raise RuntimeError("No supported version file found")
 ```
 
-詳細: [version-files.md](${CLAUDE_SKILL_DIR}/references/version-files.md)
+Details: [version-files.md](${CLAUDE_SKILL_DIR}/references/version-files.md)
 
 ### 3. Claude Plugin Tag Preflight
 
-`.claude-plugin/plugin.json` が存在する project では、通常の GitHub Release tag とは別に Claude plugin release tag も作る。
+In a project where `.claude-plugin/plugin.json` exists, create a Claude plugin release tag in addition to the usual GitHub Release tag.
 
-ひとことで言うと、`git tag -a` を手で組み立てる前に、Claude Code 本体の plugin validation に通してから `{plugin-name}--v{version}` tag を作る。
+In short, before assembling `git tag -a` by hand, pass Claude Code's plugin validation, then create the `{plugin-name}--v{version}` tag.
 
-Pre-Gate ではファイルを書き換えず、以下を確認する。
-version sync は `grep` / `sed` で拾わず、JSON は structured parser で読む:
+In Pre-Gate, do not rewrite files; confirm the following.
+For version sync, do not pick it up with `grep` / `sed`; read JSON with a structured parser:
 
 ```bash
-command -v claude >/dev/null || { echo "claude CLI がありません"; exit 1; }
+command -v claude >/dev/null || { echo "claude CLI is missing"; exit 1; }
 claude plugin validate .claude-plugin/plugin.json
 
 HARNESS_PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-.}"
@@ -278,81 +278,81 @@ python3 "${HARNESS_PLUGIN_ROOT}/scripts/check-release-version-sync.py" --root .
 claude plugin tag .claude-plugin --dry-run
 ```
 
-`${HARNESS_PLUGIN_ROOT}/scripts/check-release-version-sync.py` は、存在する release surface をすべて読み取り、canonical を `VERSION > package.json > .claude-plugin/plugin.json > .codex-plugin/plugin.json` の順で決める。
-そのうえで、以下の不一致・欠落が 1 つでもあれば tag / release に進まない:
+`${HARNESS_PLUGIN_ROOT}/scripts/check-release-version-sync.py` reads all existing release surfaces and decides the canonical one in the order `VERSION > package.json > .claude-plugin/plugin.json > .codex-plugin/plugin.json`.
+Then, if even one of the following mismatches/missing exists, do not proceed to tag / release:
 
 - `VERSION`
-- `package.json` の `.version`
-- `.claude-plugin/plugin.json` の `.version`
-- `.codex-plugin/plugin.json` の `.version`
-- `.claude-plugin/marketplace.json` の `.metadata.version`
-- `.claude-plugin/marketplace.json` の `.plugins[].version`（配列内の各 plugin entry）
+- `.version` of `package.json`
+- `.version` of `.claude-plugin/plugin.json`
+- `.version` of `.codex-plugin/plugin.json`
+- `.metadata.version` of `.claude-plugin/marketplace.json`
+- `.plugins[].version` of `.claude-plugin/marketplace.json` (each plugin entry in the array)
 
-不一致時は、どの surface が canonical と違うか、またはどの field が missing / invalid かを表示する。
-機械処理や CI で読む場合は `--json` を使う:
+On mismatch, show which surface differs from the canonical one, or which field is missing / invalid.
+For machine processing or CI, use `--json`:
 
 ```bash
 python3 "${HARNESS_PLUGIN_ROOT}/scripts/check-release-version-sync.py" --root . --json
 ```
 
-この check は 3 つの事故を防ぐためにある:
+This check exists to prevent 3 accidents:
 
-- `VERSION` と `.claude-plugin/plugin.json` の version がずれたまま tag を切る事故
-- `package.json` / marketplace entry の version が古いまま release workflow に進む事故
-- plugin manifest / marketplace entry の validation を通さず、あとで plugin install / update 側で詰まる事故
+- cutting a tag while the version of `VERSION` and `.claude-plugin/plugin.json` are out of sync
+- proceeding into the release workflow while the version of `package.json` / the marketplace entry is stale
+- proceeding without passing validation of the plugin manifest / marketplace entry, getting stuck later on the plugin install / update side
 
-`--dry-run` では `claude plugin tag` が実際に作る tag 名と内部の `git tag -a` / push 相当コマンドが見える。ここで見えた command を Confirmation Gate の plan に含める。
+With `--dry-run`, you can see the tag name `claude plugin tag` actually creates and the internal `git tag -a` / push-equivalent commands. Include the command seen here in the Confirmation Gate's plan.
 
-### 4. Bump 自動推定
+### 4. Auto-estimate the Bump
 
-`[Unreleased]` 直下の見出しを解析して bump level を決定:
+Parse the headings directly under `[Unreleased]` to decide the bump level:
 
-| [Unreleased] 内の見出し | 推定 bump |
+| Heading in [Unreleased] | Estimated bump |
 |------------------------|-----------|
-| `### Breaking Changes` または `### Removed` を含む | **major** |
-| `### Added` を含む (Removed/Breaking なし) | **minor** |
-| `### Fixed` / `### Changed` / `### Security` のみ | **patch** |
-| 空セクション | **error: リリース対象なし** |
+| includes `### Breaking Changes` or `### Removed` | **major** |
+| includes `### Added` (no Removed/Breaking) | **minor** |
+| only `### Fixed` / `### Changed` / `### Security` | **patch** |
+| empty section | **error: nothing to release** |
 
-ユーザーが `/release patch|minor|major` で明示指定した場合はそちらを優先。
-詳細: [bump-detection.md](${CLAUDE_SKILL_DIR}/references/bump-detection.md)
+When the user explicitly specifies `/release patch|minor|major`, that takes priority.
+Details: [bump-detection.md](${CLAUDE_SKILL_DIR}/references/bump-detection.md)
 
-### 5. CHANGELOG ドラフト作成 (メモリ上)
+### 5. Create the CHANGELOG Draft (in memory)
 
-以下を計算、まだ書き込まない:
+Compute the following; do not write yet:
 
-1. `## [Unreleased]` の本文を切り出し
-2. `## [Unreleased]` と `## [<previous>]` の間に `## [<new>] - YYYY-MM-DD` を挿入した形を作成
-3. 末尾 compare link:
+1. Cut out the body of `## [Unreleased]`
+2. Create a form that inserts `## [<new>] - YYYY-MM-DD` between `## [Unreleased]` and `## [<previous>]`
+3. Trailing compare link:
    - `[Unreleased]: .../compare/v<prev>...HEAD` → `v<new>...HEAD`
-   - `[<new>]: .../compare/v<prev>...v<new>` を追加
-4. repo URL は既存の `[Unreleased]: ` 行から動的抽出
+   - add `[<new>]: .../compare/v<prev>...v<new>`
+4. Extract the repo URL dynamically from the existing `[Unreleased]: ` line
 
-### 6. Release Notes ドラフト作成 (メモリ上)
+### 6. Create the Release Notes Draft (in memory)
 
-`## [<new>]` セクションの内容を元に、GitHub Release 用のマークダウンを生成:
+Based on the content of the `## [<new>]` section, generate the markdown for the GitHub Release:
 
 ```markdown
 ## What's Changed
 
-**<リリーステーマ(1行)>**
+**<release theme (1 line)>**
 
 ### Before / After
-<テーブル>
+<table>
 
 ### Added / Changed / Fixed / Removed
-<該当セクションをコピー>
+<copy the relevant sections>
 
 ---
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
 
-詳細: [release-notes.md](${CLAUDE_SKILL_DIR}/references/release-notes.md)
+Details: [release-notes.md](${CLAUDE_SKILL_DIR}/references/release-notes.md)
 
 ## Confirmation Gate
 
-すべてのドラフトが揃ったら、ユーザーに 1 回だけ提示:
+Once all drafts are ready, present to the user only once:
 
 ```
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -362,12 +362,12 @@ Release Plan: v<old> → v<new> (<bump>)
  Bump reason:  <why this level was chosen>
 
  CHANGELOG changes:
-   [Unreleased] に <N> 項目の変更を検出
-   [<new>] - YYYY-MM-DD として確定
-   Compare link を追加
+   Detected <N> changes in [Unreleased]
+   Finalized as [<new>] - YYYY-MM-DD
+   Added a compare link
 
  GitHub Release notes preview:
-   <最初の 10 行>
+   <first 10 lines>
    ...
 
  Files to modify:
@@ -379,30 +379,30 @@ Release Plan: v<old> → v<new> (<bump>)
    - git push origin <release-branch>
    - gh pr create/update + gh pr merge into <default-branch>
    - git fetch origin <default-branch> && git checkout <default-branch>
-   - claude plugin tag .claude-plugin --push --remote origin  # plugin project の場合。default branch 上で実行
-   - git tag -a v<new>                                        # GitHub Release 用 semver tag が必要な場合。default branch 上で作成
+   - claude plugin tag .claude-plugin --push --remote origin  # for a plugin project. Run on the default branch
+   - git tag -a v<new>                                        # when a semver tag for the GitHub Release is needed. Create on the default branch
    - git push origin <default-branch> --tags
    - gh release create v<new>
 
-Proceed? [yes / cancel / <修正指示>]
+Proceed? [yes / cancel / <fix instruction>]
 ```
 
-## Post-Gate 詳細
+## Post-Gate Details
 
-承認後は中断なしで実行。失敗時は以下の方針:
+After approval, run without interruption. On failure, the policy is:
 
-| 失敗箇所 | 復旧 |
+| Failure point | Recovery |
 |---------|------|
-| ファイル書き換え失敗 | そこで abort、ローカルは dirty なまま人間が判断 |
-| commit 失敗 | hook 拒否等。ユーザーに原因を提示して修正を促す |
-| PR 作成/merge 失敗 | release を未完了として停止。tag / GitHub Release には進まない |
-| plugin tag validation 失敗 | `VERSION` / `.claude-plugin/plugin.json` / marketplace entry の不一致を修正し、tag 作成には進まない |
-| push 失敗 | リモート側の問題。ローカル commit/tag は残す |
-| `gh release create` 失敗 | tag は push 済みなので、既存の release.yml セーフティネットが発火するか、手動で `gh release create` |
+| File rewrite failure | abort there; local stays dirty for a human to judge |
+| commit failure | hook rejection, etc. Present the cause to the user and prompt a fix |
+| PR create/merge failure | stop with the release incomplete. Do not proceed to tag / GitHub Release |
+| plugin tag validation failure | fix the mismatch of `VERSION` / `.claude-plugin/plugin.json` / the marketplace entry; do not proceed to tag creation |
+| push failure | a remote-side problem. Keep the local commit/tag |
+| `gh release create` failure | the tag is already pushed, so either the existing release.yml safety net fires, or manually `gh release create` |
 
 ### PR / Main Merge Gate
 
-Post-Gate の release commit 後は、tag を作る前に GitHub PR を default branch へ merge する。
+After the Post-Gate release commit, merge the GitHub PR into the default branch before creating the tag.
 
 ```bash
 release_branch="$(git branch --show-current)"
@@ -418,13 +418,13 @@ git pull --ff-only origin "$default_branch"
 git merge-base --is-ancestor "<release-commit>" "origin/$default_branch"
 ```
 
-既存 PR がある場合は新規作成せず、既存 PR の body を更新して merge する。repository policy が squash merge を要求する場合は、release commit hash ではなく release bump の内容（version files + CHANGELOG + source commits）が default branch に含まれることを確認する。
+When there is an existing PR, do not create a new one; update the existing PR's body and merge. When the repository policy requires a squash merge, confirm that the content of the release bump (version files + CHANGELOG + source commits) is included in the default branch, rather than the release commit hash.
 
-tag はこの Gate 完了後、default branch の HEAD もしくは release commit 到達可能な commit に対して作る。release branch 上だけに存在する commit を指す tag で GitHub Release を作ってはいけない。
+Create the tag after this Gate completes, against the default branch HEAD or a commit reachable from the release commit. Do not create a GitHub Release with a tag pointing to a commit that exists only on the release branch.
 
-### Claude plugin project の tag 作成
+### Tag Creation for a Claude plugin project
 
-`.claude-plugin/plugin.json` がある project では、PR/main merge 後に default branch 上でもう一度 version sync を確認してから plugin tag を作る:
+In a project with `.claude-plugin/plugin.json`, after the PR/main merge, confirm version sync once more on the default branch, then create the plugin tag:
 
 ```bash
 HARNESS_PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-.}"
@@ -434,29 +434,29 @@ claude plugin tag .claude-plugin --dry-run
 claude plugin tag .claude-plugin --push --remote origin
 ```
 
-`claude plugin tag` が作る tag は `{plugin-name}--v{version}` 形式。既存の GitHub Release workflow が `vX.Y.Z` tag を前提にしている project では、plugin tag とは別に `git tag -a v<new>` を作る。plugin 配布の tag は `claude plugin tag` に任せ、GitHub Release 用 semver tag は release automation の互換 surface として扱う。
+The tag `claude plugin tag` creates is in the `{plugin-name}--v{version}` form. In a project where the existing GitHub Release workflow assumes a `vX.Y.Z` tag, create `git tag -a v<new>` separately from the plugin tag. Leave the plugin-distribution tag to `claude plugin tag`, and treat the semver tag for the GitHub Release as a compatibility surface of the release automation.
 
-## `--dry-run` モード
+## `--dry-run` Mode
 
-Pre-Gate 全てを実行し、Confirmation Gate までの内容を表示するが、**gate で止まり Post-Gate に進まない**。
+Run all of Pre-Gate and show the content up to the Confirmation Gate, but **stop at the gate and do not proceed to Post-Gate**.
 
-Claude plugin project の場合、dry-run でも `python3 "${HARNESS_PLUGIN_ROOT}/scripts/check-release-version-sync.py" --root .` と `claude plugin tag .claude-plugin --dry-run` を実行し、実際に作られる plugin tag 名と push 対象を表示する。ここで `VERSION` / `package.json` / `.claude-plugin/plugin.json` / `.codex-plugin/plugin.json` / `.claude-plugin/marketplace.json` の version surface が不一致または欠落していれば、dry-run の時点で止める。
+For a Claude plugin project, even in dry-run, run `python3 "${HARNESS_PLUGIN_ROOT}/scripts/check-release-version-sync.py" --root .` and `claude plugin tag .claude-plugin --dry-run` and show the actual plugin tag name and push target. If the version surfaces of `VERSION` / `package.json` / `.claude-plugin/plugin.json` / `.codex-plugin/plugin.json` / `.claude-plugin/marketplace.json` mismatch or are missing here, stop at the dry-run point.
 
-## 環境変数
+## Environment Variables
 
-プロジェクトごとの調整に使用:
+Used for per-project adjustment:
 
-| 変数 | 説明 |
+| Variable | Description |
 |------|------|
-| `HARNESS_RELEASE_PROJECT_ROOT` | リポジトリルート (デフォルト: `$(pwd)`) |
-| `HARNESS_RELEASE_BRANCH` | push 対象ブランチ (デフォルト: 現在のブランチ) |
-| `HARNESS_RELEASE_DEFAULT_BRANCH` | PR merge 先 default branch (デフォルト: `main`) |
-| `HARNESS_RELEASE_HEALTHCHECK_CMD` | Preflight で追加実行するコマンド |
-| `HARNESS_RELEASE_SKIP_GH` | `1` で GitHub Release 作成をスキップ |
+| `HARNESS_RELEASE_PROJECT_ROOT` | repository root (default: `$(pwd)`) |
+| `HARNESS_RELEASE_BRANCH` | branch to push (default: the current branch) |
+| `HARNESS_RELEASE_DEFAULT_BRANCH` | default branch to merge the PR into (default: `main`) |
+| `HARNESS_RELEASE_HEALTHCHECK_CMD` | a command to additionally run in Preflight |
+| `HARNESS_RELEASE_SKIP_GH` | `1` to skip GitHub Release creation |
 
-## CHANGELOG 書き方ルール
+## CHANGELOG Writing Rules
 
-`[Unreleased]` セクションは必ず以下のいずれかのサブセクションを持つ:
+The `[Unreleased]` section must always have one of the following subsections:
 
 ```markdown
 ## [Unreleased]
@@ -467,21 +467,21 @@ Claude plugin project の場合、dry-run でも `python3 "${HARNESS_PLUGIN_ROOT
 ### Removed     ← major
 ### Fixed       ← patch
 ### Security    ← patch
-### Breaking Changes  ← major (Keep a Changelog 非標準だが一般的)
+### Breaking Changes  ← major (non-standard in Keep a Changelog but common)
 ```
 
-このスキルはこれらの見出しを機械的に解析するため、見出しの表記揺れ（`### Fix` / `### Bug Fixes` 等）は認識できません。KaCL 標準の見出しを使用してください。
+Since this skill parses these headings mechanically, it cannot recognize heading variations (`### Fix` / `### Bug Fixes`, etc.). Use the standard KaCL headings.
 
-## 関連スキル
+## Related Skills
 
-- `harness-release-internal` - 本体 claude-code-harness のリリース時に追加で走らせる harness 固有 preflight/finalization（配布対象外）
-- `harness-plan` - Plans.md 管理
-- `harness-review` - リリース前のコードレビュー
+- `harness-release-internal` - Harness-specific preflight/finalization run additionally when releasing the claude-code-harness core itself (not distributed)
+- `harness-plan` - Plans.md management
+- `harness-review` - code review before release
 
-## 設計思想
+## Design Philosophy
 
-- **単一ゲート**: ユーザーの判断タイミングは 1 回だけ。mini-confirmation を挟むとラバースタンプ化して意味を失う
-- **事前に全て描く**: Post-Gate に入ってからの「考え直し」を禁ずる。Gate 前に全 draft を揃える
-- **main 反映が完了条件**: release tag / GitHub Release は default branch 反映後にだけ作る。branch-only release は未完了として扱う
-- **失敗は transparent**: 途中で失敗したら自動ロールバックは試みず、ユーザーに現状を提示して判断させる
-- **プロジェクト非依存**: VERSION file 形式、mirror、residue check など特定環境の前提を持たない。本体 harness 固有の処理は `harness-release-internal` に分離
+- **Single gate**: the user's decision moment is only once. Inserting mini-confirmations makes it a rubber stamp and loses meaning
+- **Draw everything in advance**: prohibit "rethinking" after entering Post-Gate. Have all drafts ready before the Gate
+- **Main merge is the completion condition**: create the release tag / GitHub Release only after the default-branch merge. Treat a branch-only release as incomplete
+- **Failures are transparent**: on a mid-way failure, do not attempt an automatic rollback; present the current state to the user for judgment
+- **Project-agnostic**: do not assume a specific environment such as the VERSION file format, mirror, or residue check. Separate the core-harness-specific processing into `harness-release-internal`
