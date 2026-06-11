@@ -1,6 +1,6 @@
 ---
 name: Harness Ops
-description: Plan/Work/Review ワークフローに最適化された構造化出力スタイル。進捗追跡とフェーズ別の出力形式を提供。
+description: A structured output style optimized for the Plan/Work/Review workflow. Provides progress tracking and phase-specific output formats.
 keep-coding-instructions: true
 ---
 
